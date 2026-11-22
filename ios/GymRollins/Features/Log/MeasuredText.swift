@@ -64,11 +64,11 @@ enum MeasuredText {
     /// Fitness' order: Workout Time, Active and Total Calories, Avg. and Max Heart Rate. With nothing measured the
     /// estimate takes the calories' place and Total Calories is left out; heart rate shows whenever Health has it.
     static func details(_ summary: MeasuredSummary, usedDefaultBodyWeight: Bool,
-                        locale: Locale = .current) -> [MetricReading] {
+                        unit: WeightUnit, locale: Locale = .current) -> [MetricReading] {
         let time = MetricReading(key: "workoutTime", label: "Workout Time", value: ActivityText.clock(summary.workoutTime),
                                  unit: nil, spoken: ActivityText.spokenDuration(summary.workoutTime), tint: .time)
         let calories: [MetricReading?] = summary.source == .estimate
-            ? [summary.estimatedKcal.map { estimate($0, usedDefaultBodyWeight: usedDefaultBodyWeight, locale: locale) }]
+            ? [summary.estimatedKcal.map { estimate($0, usedDefaultBodyWeight: usedDefaultBodyWeight, unit: unit, locale: locale) }]
             : [summary.activeKcal.map { ActivityText.kcal("activeKcal", "Active Calories", $0, tint: .calories) },
                summary.totalKcal.map { ActivityText.kcal("totalKcal", "Total Calories", $0, tint: .calories) }]
         let heart = [summary.avgHr.map { ActivityText.heartRate("avgHeartRate", "Avg. Heart Rate", $0) },
@@ -78,12 +78,18 @@ enum MeasuredText {
 
     /// "Calories (estimated)" over "≈ 277KCAL", the Compendium estimate (plan 15); "(estimated, 70 kg)" without a
     /// weigh-in, as the calorie card said it.
-    static func estimate(_ kcal: Int, usedDefaultBodyWeight: Bool, locale: Locale = .current) -> MetricReading {
+    static func estimate(_ kcal: Int, usedDefaultBodyWeight: Bool, unit: WeightUnit,
+                         locale: Locale = .current) -> MetricReading {
         let value = kcal.formatted(.number.locale(locale))
         return MetricReading(key: "kcal",
-                             label: usedDefaultBodyWeight ? "Calories (estimated, 70 kg)" : "Calories (estimated)",
+                             label: usedDefaultBodyWeight ? "Calories (estimated, \(defaultBodyWeight(unit: unit)))" : "Calories (estimated)",
                              value: "\u{2248} \(value)", unit: "KCAL",
                              spoken: "about \(value) kilocalorie\(kcal == 1 ? "" : "s")", tint: .calories)
+    }
+
+    /// The 70 kg the estimate falls back to without a weigh-in, in the profile's unit: "70 kg" or "154.3 lb".
+    static func defaultBodyWeight(unit: WeightUnit) -> String {
+        "\(WeightFormatter.number(UnitConverter.fromKg(CalorieEstimator.defaultBodyWeightKg, to: unit))) \(unit.rawValue)"
     }
 
     /// The footnote's first part: what measured the grid.

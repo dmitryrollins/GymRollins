@@ -10,6 +10,7 @@ enum CalorieText {
 /// The full-width "≈ 320 kcal (estimated)" tile on the workout Summary, with the ⓘ method sheet and, when Apple Health
 /// is on, whether the workout is saved there. The workout detail shows both in Workout Details since plan 40.
 struct CalorieCard: View {
+    @Environment(AppEnvironment.self) private var env
     let estimate: CalorieEstimate?
     let healthStatus: HealthSync.ExportStatus
     /// `summary` / `detail`: identifiers become `<prefix>.kcal`, `<prefix>.kcal.info`, `<prefix>.health`.
@@ -35,7 +36,7 @@ struct CalorieCard: View {
                 Text("Calories").font(.caption).foregroundStyle(Theme.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(CalorieText.kcal(estimate.kcal)).font(Theme.number(28)).foregroundStyle(Theme.textPrimary)
-                    Text(estimate.usedDefaultBodyWeight ? "(estimated, 70 kg)" : "(estimated)")
+                    Text(estimate.usedDefaultBodyWeight ? "(estimated, \(MeasuredText.defaultBodyWeight(unit: env.profile.unit)))" : "(estimated)")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
             }
@@ -125,8 +126,8 @@ struct CalorieInfoSheet: View {
 
     private func weightLine(_ estimate: CalorieEstimate) -> String {
         estimate.usedDefaultBodyWeight
-            ? "No weigh-in yet: using 70 kg. Add one on the Body tab for a better estimate."
-            : "Body weight: \(WeightFormatter.number(estimate.bodyWeightKg)) kg (your latest weigh-in before this workout)"
+            ? "No weigh-in yet: using \(MeasuredText.defaultBodyWeight(unit: env.profile.unit)). Add one on the Body tab for a better estimate."
+            : "Body weight: \(WeightFormatter.number(UnitConverter.fromKg(estimate.bodyWeightKg, to: env.profile.unit))) \(env.profile.unit.rawValue) (your latest weigh-in before this workout)"
     }
 
     private func partLine(_ part: CalorieEstimate.Part) -> String {

@@ -59,7 +59,7 @@ import UIKit
     // MARK: Workout Details
 
     @Test func theWatchsCopyFillsTheGridInFitnessOrder() {
-        #expect(MeasuredText.details(summary(.watch), usedDefaultBodyWeight: false) == [
+        #expect(MeasuredText.details(summary(.watch), usedDefaultBodyWeight: false, unit: .kg) == [
             MetricReading(key: "workoutTime", label: "Workout Time", value: "0:58:20", unit: nil,
                           spoken: "58 minutes 20 seconds", tint: .time),
             MetricReading(key: "activeKcal", label: "Active Calories", value: "412", unit: "KCAL",
@@ -75,25 +75,34 @@ import UIKit
 
     @Test func anAttachedRecordingWithoutRestingEnergyHasNoTotal() {
         let readings = MeasuredText.details(summary(.attached(sourceName: "Apple Watch"), time: 3_180, total: nil),
-                                            usedDefaultBodyWeight: false)
+                                            usedDefaultBodyWeight: false, unit: .kg)
         #expect(readings.map(\.key) == ["workoutTime", "activeKcal", "avgHeartRate", "maxHeartRate"])
         #expect(readings.first?.value == "0:53:00")
     }
 
     @Test func nothingMeasuredShowsTheEstimateAndNoTotal() {
-        #expect(MeasuredText.details(estimateOnly, usedDefaultBodyWeight: false, locale: gb) == [
+        #expect(MeasuredText.details(estimateOnly, usedDefaultBodyWeight: false, unit: .kg, locale: gb) == [
             MetricReading(key: "workoutTime", label: "Workout Time", value: "0:58:20", unit: nil,
                           spoken: "58 minutes 20 seconds", tint: .time),
             MetricReading(key: "kcal", label: "Calories (estimated)", value: "\u{2248} 277", unit: "KCAL",
                           spoken: "about 277 kilocalories", tint: .calories),
         ])
-        #expect(MeasuredText.details(estimateOnly, usedDefaultBodyWeight: true, locale: gb)[1].label
+        #expect(MeasuredText.details(estimateOnly, usedDefaultBodyWeight: true, unit: .kg, locale: gb)[1].label
             == "Calories (estimated, 70 kg)")
+    }
+
+    @Test func defaultBodyWeightFollowsTheUnit() {
+        #expect(MeasuredText.defaultBodyWeight(unit: .kg) == "70 kg")
+        #expect(MeasuredText.defaultBodyWeight(unit: .lb) == "154.3 lb")
+        #expect(MeasuredText.estimate(277, usedDefaultBodyWeight: true, unit: .lb, locale: gb).label
+            == "Calories (estimated, 154.3 lb)")
+        #expect(MeasuredText.estimate(277, usedDefaultBodyWeight: false, unit: .lb, locale: gb).label
+            == "Calories (estimated)")
     }
 
     @Test func heartRateAloneStillShows() {
         let readings = MeasuredText.details(summary(.estimate, active: nil, total: nil, estimate: 277, avg: 115, max: 120),
-                                            usedDefaultBodyWeight: false)
+                                            usedDefaultBodyWeight: false, unit: .kg)
         #expect(readings.map(\.key) == ["workoutTime", "kcal", "avgHeartRate", "maxHeartRate"])
     }
 

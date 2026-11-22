@@ -9,6 +9,7 @@ struct WorkoutDetailsCard: View {
     let summary: MeasuredSummary
     let estimate: CalorieEstimate?
     let healthStatus: HealthSync.ExportStatus
+    @Environment(AppEnvironment.self) private var env
     @State private var showInfo = false
 
     var body: some View {
@@ -22,7 +23,8 @@ struct WorkoutDetailsCard: View {
                 }
             } content: {
                 MetricGrid(readings: MeasuredText.details(summary,
-                                                          usedDefaultBodyWeight: estimate?.usedDefaultBodyWeight ?? false),
+                                                          usedDefaultBodyWeight: estimate?.usedDefaultBodyWeight ?? false,
+                                                          unit: env.profile.unit),
                            prefix: "detail")
             }
             footnote
