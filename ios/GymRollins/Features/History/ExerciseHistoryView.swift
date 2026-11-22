@@ -42,7 +42,7 @@ struct ExerciseHistoryView: View {
                 switch section {
                 case .history: historyList
                 case .trends: trends
-                case .records: EmptyView() // ExerciseRecordsContent fills this in a later task
+                case .records: ExerciseRecordsContent(exerciseId: exerciseId)
                 }
             }
             .padding(20)

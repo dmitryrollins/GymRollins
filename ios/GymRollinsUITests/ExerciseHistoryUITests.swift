@@ -35,3 +35,17 @@ final class ExerciseHistoryUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["history.stat.last"].label.hasSuffix("lb"))
     }
 }
+
+extension ExerciseHistoryUITests {
+    /// Records lists the top records and the best weight per rep target; a row opens its workout.
+    func testRecordsSectionListsBestWeightByReps() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-diskStore", "-resetStore"])
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'records.reps.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["detail.headline"].waitForExistence(timeout: 5))
+    }
+}
