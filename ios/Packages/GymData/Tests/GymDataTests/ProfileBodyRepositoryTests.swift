@@ -37,4 +37,12 @@ import Testing
         #expect(all.first?.weightKg == 82.5)
         #expect(try container.mainContext.fetch(FetchDescriptor<BodyweightRecord>()).count == 1)
     }
+
+    /// A weigh-in typed in pounds is stored in kg without any rounding, so it reads back as the same pounds.
+    @Test func aPoundWeighInIsStoredUnrounded() throws {
+        let repo = BodyRepository(context: container.mainContext, now: clock)
+        let kg = UnitConverter.toKg(171.6, from: .lb)
+        try repo.add(BodyweightEntry(date: clock(), weightKg: kg))
+        #expect(try repo.entries(since: nil).first?.weightKg == kg)
+    }
 }

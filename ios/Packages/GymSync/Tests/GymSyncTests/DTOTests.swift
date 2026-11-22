@@ -168,6 +168,12 @@ let t0 = SyncDate.parse("2026-09-26T18:00:00.123456+00:00")!
         #expect(try wire(BodyweightDTO(bw)).toDomain() == bw)
     }
 
+    @Test func bodyweightDTOKeepsAPoundWeightExactly() throws {
+        let kg = UnitConverter.toKg(171.6, from: .lb)
+        let row = SyncRow(value: BodyweightEntry(date: t0, weightKg: kg), clientUpdatedAt: t0)
+        #expect(try wire(BodyweightDTO(row)).toDomain().value.weightKg == kg)
+    }
+
     /// Plan 15: weigh-ins read from Apple Health keep their source across devices; rows without one are app rows.
     @Test func bodyweightSourceRoundTripsAndDefaultsToApp() throws {
         let health = SyncRow(value: BodyweightEntry(date: t0, weightKg: 76.2, bodyFatPct: 15, source: .appleHealth,

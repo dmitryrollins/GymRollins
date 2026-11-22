@@ -183,6 +183,26 @@ import Testing
         #expect(try repo.sessions(exerciseId: "0025", limit: 1).count == 1)
     }
 
+    @Test func exerciseSessionsCarryTheWorkoutIdNewestFirst() throws {
+        let repo = WorkoutRepository(context: container.mainContext, now: clock)
+        let day = { (offset: Double) in self.clock().addingTimeInterval(offset * 86_400) }
+        let older = Workout(startedAt: day(0), endedAt: day(0), name: "A", entries: [
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 100, reps: 1, done: true)])
+        ])
+        let newer = Workout(startedAt: day(7), endedAt: day(7), name: "B", entries: [
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 90, reps: 5, done: true)]),
+            WorkoutEntry(exerciseId: "0070", sets: [WorkoutSet(weightKg: 20, reps: 10, done: true)]),
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 85, reps: 6, done: true)])
+        ])
+        try repo.save(older)
+        try repo.save(newer)
+        let sessions = try repo.exerciseSessions(exerciseId: "0025", limit: 10)
+        #expect(sessions.map(\.workoutId) == [newer.id, older.id])
+        #expect(sessions.map(\.date) == [day(7), day(0)])
+        #expect(sessions[0].entry.sets.map(\.reps) == [5, 6])
+        #expect(try repo.exerciseSessions(exerciseId: "0025", limit: 1).map(\.workoutId) == [newer.id])
+    }
+
     /// The same exercise in two entries of one workout (e.g. in two Hevy supersets) is ONE progression session:
     /// 2 + 2 sets at the top weight, not two separate short sessions that would each look like a miss.
     @Test func repeatedExerciseInOneWorkoutIsOneSession() throws {

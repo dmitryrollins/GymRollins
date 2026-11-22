@@ -59,13 +59,21 @@ public final class WorkoutRepository {
     /// Reads only the newest workouts with this exercise, a page at a time, until `limit` points exist: Today asks
     /// for 5 per plan item on every reload, and decoding every workout with a staple lift took ~14 ms each time.
     public func history(exerciseId: String, limit: Int) throws -> [SessionResult] {
-        try finishedEntries(exerciseId: exerciseId, limit: limit) { SessionHistory.result(for: $1, date: $0) }
+        try finishedEntries(exerciseId: exerciseId, limit: limit) { SessionHistory.result(for: $2, date: $1) }
     }
 
     /// Whole entries (every set) for one exercise from finished workouts, newest first, with the
     /// workout's start date. Used for set-level trends such as e1RM and best set.
     public func sessions(exerciseId: String, limit: Int) throws -> [(date: Date, entry: WorkoutEntry)] {
-        try finishedEntries(exerciseId: exerciseId, limit: limit) { (date: $0, entry: $1) }
+        try finishedEntries(exerciseId: exerciseId, limit: limit) { (date: $1, entry: $2) }
+    }
+
+    /// Like `sessions`, but each session also says which workout it came from, so a screen can open that workout.
+    /// Same paging and same-workout merge.
+    public func exerciseSessions(exerciseId: String, limit: Int) throws -> [ExerciseSession] {
+        try finishedEntries(exerciseId: exerciseId, limit: limit) {
+            ExerciseSession(workoutId: $0, date: $1, entry: $2)
+        }
     }
 
     /// All-time bests for PR detection, or nil if never performed.
@@ -159,7 +167,7 @@ public final class WorkoutRepository {
     /// `limit` at a time. Each page continues from the oldest start read so far and leaves out the workouts already
     /// read, so workouts that started at the same moment are each read once even across pages.
     private func finishedEntries<Value>(exerciseId: String, limit: Int,
-                                        keep: (_ date: Date, _ entry: WorkoutEntry) -> Value?) throws -> [Value] {
+                                        keep: (_ workoutId: UUID, _ date: Date, _ entry: WorkoutEntry) -> Value?) throws -> [Value] {
         guard limit > 0 else { return [] }
         var values: [Value] = []
         var read: [UUID] = []
@@ -171,7 +179,7 @@ public final class WorkoutRepository {
             for workout in page {
                 read.append(workout.id)
                 guard values.count < limit, let entry = Self.entry(of: workout, exerciseId: exerciseId),
-                      let value = keep(workout.startedAt, entry) else { continue }
+                      let value = keep(workout.id, workout.startedAt, entry) else { continue }
                 values.append(value)
             }
             guard page.count == limit, let last = page.last else { break }
