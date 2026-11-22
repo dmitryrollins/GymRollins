@@ -66,6 +66,28 @@ final class WorkoutFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
     }
 
+    /// A workout that beats the seeded bench history lists its records; a row opens that exercise's records.
+    func testSummaryRecordOpensRecords() {
+        let app = launch()
+        app.startWorkout()
+        app.openExercise("0025")
+        for index in 2...4 {
+            app.textFields["logging.set.\(index).reps"].clearAndType("10")
+        }
+        app.dismissKeyboardIfPresent()
+        app.buttons["logging.logAll"].tapCenter()
+        app.openNextExercise()
+        app.backToOverview()
+        app.buttons["workout.finish"].tapCenter()
+        XCTAssertTrue(app.buttons["finish.discardEmpty"].waitForExistence(timeout: 3))
+        app.buttons["finish.discardEmpty"].tap()
+
+        let row = app.buttons["summary.record.0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
+    }
+
     /// Edits reps then weight on one row, then consecutive rows, all on one LoggingView instance
     /// (no leaving the screen), and checks the edits survive logging and reopening the exercise.
     func testEditConsecutiveFieldsWithoutLeavingScreen() {

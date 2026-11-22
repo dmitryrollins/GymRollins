@@ -105,4 +105,22 @@ final class LibraryUITests: XCTestCase {
         search.typeText("handle band squat")
         XCTAssertTrue(app.staticTexts["Handle Band Squat To Press"].waitForExistence(timeout: 5))
     }
+
+    /// With history, the exercise's detail leads to its history screen.
+    func testLibraryRowOpensHistory() {
+        app.terminate()
+        app = XCUIApplication.launchReady(["-seedHistory"])
+        app.tabBars.buttons["Library"].tap()
+        let search = app.librarySearch()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("barbell bench press")
+        let row = app.buttons["library.row.0025"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let history = app.buttons["detail.historyRow"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        history.tap()
+        XCTAssertTrue(app.segmentedControls["history.section"].waitForExistence(timeout: 5))
+    }
 }

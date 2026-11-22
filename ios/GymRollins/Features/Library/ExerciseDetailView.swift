@@ -21,6 +21,7 @@ struct ExerciseDetailView: View {
                     Text(DisplayName.of(ex.name)).font(Theme.display(34))
                         .accessibilityIdentifier("detail.title")
                     if let error { Text(error).foregroundStyle(Theme.destructive) }
+                    historyRow
                     Picker("Section", selection: $tab) {
                         Text("Instructions").tag(0)
                         Text("Muscles").tag(1)
@@ -55,6 +56,32 @@ struct ExerciseDetailView: View {
             .exercisePreferenceConfirmation($confirmingNever, error: $error)
         } else {
             ContentUnavailableView("Exercise not found", systemImage: "questionmark")
+        }
+    }
+
+    /// Leads to the exercise's history, trends and records; hidden until it has been done.
+    @ViewBuilder
+    private var historyRow: some View {
+        if let records = env.recordBook().exercises[exerciseId], records.sessionCount > 0 {
+            NavigationLink { ExerciseHistoryView(exerciseId: exerciseId) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("History and records").font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                        Text(RecordsText.historyRow(records, unit: env.profile.unit))
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card, in: .rect(cornerRadius: 24))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("detail.historyRow")
         }
     }
 
