@@ -111,25 +111,23 @@ import UIKit
     // MARK: Strength
 
     @Test func strengthIsTheAppsOwnNumbers() {
-        #expect(MeasuredText.strength(workout(), records: 2, locale: gb) == [
+        #expect(MeasuredText.strength(workout(), records: 2, unit: .kg, locale: gb) == [
             MetricReading(key: "exercises", label: "Exercises", value: "1", unit: nil, spoken: "1 exercise",
                           tint: .primary),
             MetricReading(key: "sets", label: "Sets", value: "3", unit: nil, spoken: "3 sets", tint: .primary),
-            MetricReading(key: "volume", label: "Volume", value: "1.8", unit: "T", spoken: "1.8 tonnes", tint: .primary),
+            MetricReading(key: "volume", label: "Volume", value: "1,770", unit: "KG", spoken: "1,770 kilograms", tint: .primary),
             MetricReading(key: "records", label: "Records", value: "2", unit: nil, spoken: "2 records", tint: .record),
         ])
-        #expect(MeasuredText.strength(workout(), records: 0, locale: gb).last?.tint == .primary,
+        #expect(MeasuredText.strength(workout(), records: 0, unit: .kg, locale: gb).last?.tint == .primary,
                 "amber only for a record")
     }
 
-    @Test func volumeUnderATonneIsInKilograms() {
-        let volume = MeasuredText.volume(885, locale: gb)
-        #expect(volume.value == "885" && volume.unit == "KG" && volume.spoken == "885 kilograms")
-    }
-
-    @Test func tonnesUseTheLanguagesDecimalSeparator() {
-        let volume = MeasuredText.volume(1_770, locale: Locale(identifier: "de_DE"))
-        #expect(volume.value == "1,8" && volume.spoken == "1,8 tonnes")
+    @Test func volumeFollowsTheUnit() {
+        let us = Locale(identifier: "en_US")
+        let pounds = MeasuredText.volume(2268, unit: .lb, locale: us)
+        #expect(pounds.value == "5,000" && pounds.unit == "LB" && pounds.spoken == "5,000 pounds")
+        let kilograms = MeasuredText.volume(885, unit: .kg, locale: us)
+        #expect(kilograms.value == "885" && kilograms.unit == "KG" && kilograms.spoken == "885 kilograms")
     }
 
     // MARK: Sets

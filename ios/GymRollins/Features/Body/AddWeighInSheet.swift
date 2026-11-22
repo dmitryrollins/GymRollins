@@ -3,8 +3,8 @@ import GymData
 import GymHealth
 import SwiftUI
 
-/// Glass sheet to log a bodyweight entry: a big kg field with ±0.1 steppers, a date, an optional
-/// body-fat %, a "Morning" toggle, and a disabled "Apple Health" row. Validates 30–300 kg and
+/// Glass sheet to log a bodyweight entry: a big field in the profile unit with ±0.1 steppers, a date, an optional
+/// body-fat %, a "Morning" toggle, and a disabled "Apple Health" row. Validates 30–300 kg (checked in kg whatever the unit) and
 /// 3–60% body fat (`DomainLimits`, matching the DB constraints).
 struct AddWeighInSheet: View {
     let defaultKg: Double
@@ -22,7 +22,8 @@ struct AddWeighInSheet: View {
         self.defaultKg = defaultKg
         self.now = now
         self.onSaved = onSaved
-        _valueText = State(initialValue: WeightFormatter.number(defaultKg))
+        // The profile unit lives in the environment, which an init cannot read; `onAppear` fills the field.
+        _valueText = State(initialValue: "")
         _date = State(initialValue: now)
     }
 
@@ -46,6 +47,7 @@ struct AddWeighInSheet: View {
         }
         .background(Theme.background)
         .presentationDetents([.large])
+        .onAppear { if valueText.isEmpty { valueText = WeightFormatter.number(defaultValue) } }
         .task { await env.health.refreshPermissions() }
     }
 
@@ -62,7 +64,7 @@ struct AddWeighInSheet: View {
                     .font(Theme.number(56))
                     .frame(width: 130)
                     .accessibilityIdentifier("weighin.value")
-                Text("kg").font(.title3).foregroundStyle(Theme.textSecondary)
+                Text(unit.rawValue).font(.title3).foregroundStyle(Theme.textSecondary)
             }
             Button { adjust(0.1) } label: { Image(systemName: "plus") }
                 .glassCircle()
@@ -108,8 +110,19 @@ struct AddWeighInSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var unit: WeightUnit { env.profile.unit }
+    private var defaultValue: Double { UnitConverter.fromKg(defaultKg, to: unit) }
+
+    /// "Enter a weight between 66.2 and 661.3 lb": the kg range in the unit, rounded inward so both ends are valid.
+    private var rangeError: String {
+        guard unit == .lb else { return DomainLimits.bodyweightViolation(weightKg: -1, bodyFatPct: nil) ?? "" }
+        let low = (UnitConverter.fromKg(DomainLimits.bodyweightKg.lowerBound, to: .lb) * 10).rounded(.up) / 10
+        let high = (UnitConverter.fromKg(DomainLimits.bodyweightKg.upperBound, to: .lb) * 10).rounded(.down) / 10
+        return "Enter a weight between \(WeightFormatter.number(low)) and \(WeightFormatter.number(high)) lb"
+    }
+
     private func adjust(_ delta: Double) {
-        let current = parsedValue() ?? defaultKg
+        let current = parsedValue() ?? defaultValue
         valueText = WeightFormatter.number(current + delta)
     }
 
@@ -118,8 +131,11 @@ struct AddWeighInSheet: View {
     }
 
     private func save() {
-        guard let weight = parsedValue(), DomainLimits.bodyweightKg.contains(weight) else {
-            error = DomainLimits.bodyweightViolation(weightKg: -1, bodyFatPct: nil)
+        // Stored in kg exactly as converted: never rounded.
+        guard let entered = parsedValue(),
+              case let weight = UnitConverter.toKg(entered, from: unit),
+              DomainLimits.bodyweightKg.contains(weight) else {
+            error = rangeError
             return
         }
         var bodyFat: Double?

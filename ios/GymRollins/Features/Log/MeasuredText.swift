@@ -109,25 +109,21 @@ enum MeasuredText {
     // MARK: Strength
 
     /// Exercises, working sets done and volume in plain text, records in amber when there is one.
-    static func strength(_ workout: Workout, records: Int, locale: Locale = .current) -> [MetricReading] {
+    static func strength(_ workout: Workout, records: Int, unit: WeightUnit, locale: Locale = .current) -> [MetricReading] {
         [count("exercises", "Exercises", workout.entries.count, noun: "exercise", locale: locale),
          count("sets", "Sets", WorkoutMetrics.workingSetCount(workout), noun: "set", locale: locale),
-         volume(WorkoutMetrics.volumeKg(workout), locale: locale),
+         volume(WorkoutMetrics.volumeKg(workout), unit: unit, locale: locale),
          MetricReading(key: "records", label: "Records", value: records.formatted(.number.locale(locale)), unit: nil,
                        spoken: counted(records, "record", locale: locale), tint: records > 0 ? .record : .primary)]
     }
 
-    /// "885KG", or from a tonne "1.8T" ("1,8T" where the language writes a comma): kilograms whatever the profile's
-    /// unit, as the detail showed it before.
-    static func volume(_ kg: Double, locale: Locale = .current) -> MetricReading {
-        guard kg >= 1_000 else {
-            let value = WeightFormatter.number(kg)
-            return MetricReading(key: "volume", label: "Volume", value: value, unit: "KG", spoken: "\(value) kilograms",
-                                 tint: .primary)
-        }
-        let tonnes = (kg / 1_000).formatted(.number.precision(.fractionLength(1)).locale(locale))
-        return MetricReading(key: "volume", label: "Volume", value: tonnes, unit: "T", spoken: "\(tonnes) tonnes",
-                             tint: .primary)
+    /// "5,000LB": the volume in the profile's unit, whole and grouped as `WeightFormatter.volume` writes it.
+    static func volume(_ kg: Double, unit: WeightUnit, locale: Locale = .current) -> MetricReading {
+        let value = WeightFormatter.volume(kg: kg, unit: unit, locale: locale)
+        let number = String(value.dropLast(unit.rawValue.count + 1))
+        let spoken = unit == .lb ? "pounds" : "kilograms"
+        return MetricReading(key: "volume", label: "Volume", value: number, unit: unit.rawValue.uppercased(),
+                             spoken: "\(number) \(spoken)", tint: .primary)
     }
 
     // MARK: Sets

@@ -241,7 +241,7 @@ final class FlowCoverageUITests: XCTestCase {
         app.openBodySection("Weight")
         let trend = app.staticTexts["body.trend"]
         XCTAssertTrue(trend.waitForExistence(timeout: 5))
-        XCTAssertTrue(trend.label.contains("kg / week"), trend.label)
+        XCTAssertTrue(trend.label.contains("lb / week"), trend.label)
         XCTAssertTrue(app.descendants(matching: .any)["body.chart"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["body.progress"].exists)
         XCTAssertFalse(app.staticTexts["body.empty"].exists)

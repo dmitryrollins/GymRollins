@@ -78,9 +78,7 @@ struct SummaryView: View {
     }
 
     private var volumeText: String {
-        summary.volumeKg >= 1_000
-            ? String(format: "%.1f t", summary.volumeKg / 1_000)
-            : "\(WeightFormatter.number(summary.volumeKg)) kg"
+        WeightFormatter.volume(kg: summary.volumeKg, unit: env.profile.unit)
     }
 
     // MARK: Records

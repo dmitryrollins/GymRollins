@@ -102,7 +102,7 @@ struct BodyView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(Self.rowInsets())
-                BodyweightChart(entries: filteredEntries, goalKg: env.profile.goalWeightKg)
+                BodyweightChart(entries: filteredEntries, goalKg: env.profile.goalWeightKg, unit: unit)
                     .frame(height: 160)
                     .accessibilityIdentifier("body.chart")
                     .listRowBackground(Color.clear)
@@ -170,23 +170,23 @@ struct BodyView: View {
     }
 
     private var startText: String {
-        (trend.currentKg ?? trend.startKg).map(WeightFormatter.number) ?? "\u{2014}"
+        (trend.currentKg ?? trend.startKg).map(number) ?? "\u{2014}"
     }
 
     private var goalText: String {
         guard let goal = env.profile.goalWeightKg else { return "\u{2014}" }
-        return "\(WeightFormatter.number(goal)) kg"
+        return "\(number(goal)) \(unit.rawValue)"
     }
 
     @ViewBuilder
     private var trendLine: some View {
         if let weekly = trend.weeklyChangeKg {
             let projectedText = trend.projectedGoalDate.map { " \u{00B7} on track for \(Self.dayMonth($0))" } ?? ""
-            Text("\(signed(weekly)) kg / week\(projectedText)")
+            Text("\(signed(weekly)) \(unit.rawValue) / week\(projectedText)")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("body.trend")
         } else if let required = trend.requiredWeeklyKg, let goalDate = env.profile.goalDate {
-            Text("Need \(signed(required)) kg / week to hit \(Self.dayMonth(goalDate))")
+            Text("Need \(signed(required)) \(unit.rawValue) / week to hit \(Self.dayMonth(goalDate))")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("body.trend")
         } else if entries.isEmpty {
@@ -200,8 +200,11 @@ struct BodyView: View {
         }
     }
 
+    /// A kg weight as the profile's unit writes it, one decimal at most.
+    private func number(_ kg: Double) -> String { WeightFormatter.number(UnitConverter.fromKg(kg, to: unit)) }
+
     private func signed(_ kg: Double) -> String {
-        let n = WeightFormatter.number(abs(kg))
+        let n = number(abs(kg))
         return kg < 0 ? "-\(n)" : "+\(n)"
     }
 
@@ -232,7 +235,7 @@ struct BodyView: View {
     private func rowText(_ entry: BodyweightEntry) -> String {
         let date = entry.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         let source = entry.source == .appleHealth ? " \u{00B7} Apple Health" : ""
-        return "\(date) \u{00B7} \(WeightFormatter.number(entry.weightKg)) kg\(source)"
+        return "\(date) \u{00B7} \(number(entry.weightKg)) \(unit.rawValue)\(source)"
     }
 
     private func deleteEntries(_ offsets: IndexSet) {
@@ -256,7 +259,7 @@ struct BodyView: View {
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
                             HStack(spacing: 4) {
-                                Text("e1RM \(WeightFormatter.number(lift.currentKg)) kg")
+                                Text("e1RM \(number(lift.currentKg)) \(unit.rawValue)")
                                     .font(.footnote).foregroundStyle(Theme.textSecondary)
                                 if let arrow = arrow(lift) {
                                     Image(systemName: arrow.icon).font(.caption).foregroundStyle(arrow.color)

@@ -125,7 +125,7 @@ struct WorkoutDetailView: View {
                                    onAllow: allowEffort)
                         if let heartRateCharts { WorkoutHeartRateCharts(model: heartRateCharts) }
                     }
-                    WorkoutStrengthCard(readings: MeasuredText.strength(workout, records: recordCount))
+                    WorkoutStrengthCard(readings: MeasuredText.strength(workout, records: recordCount, unit: env.profile.unit))
                 }
                 WorkoutExerciseList(workout: workout, editing: editing, drafts: $drafts, effortDrafts: $effortDrafts)
             }
