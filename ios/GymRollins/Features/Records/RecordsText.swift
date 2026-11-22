@@ -5,12 +5,9 @@ import GymCore
 enum RecordsText {
     static func repsLabel(_ reps: Int) -> String { reps == 1 ? "1 rep" : "\(reps) reps" }
 
-    /// "12 Oct": day then abbreviated month, as the history list reads dates.
+    /// Day and abbreviated month in the locale's own order ("12 Oct", "Oct 12"), formatted as the history list does.
     static func date(_ date: Date, locale: Locale = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.dateFormat = "d MMM"
-        return formatter.string(from: date)
+        date.formatted(Date.FormatStyle(locale: locale).day().month(.abbreviated))
     }
 
     /// The record set's weight in the profile's unit, using the set's own pound number when it has one.

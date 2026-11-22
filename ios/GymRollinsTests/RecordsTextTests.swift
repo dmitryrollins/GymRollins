@@ -4,7 +4,7 @@ import Testing
 @testable import GymRollins
 
 @Suite struct RecordsTextTests {
-    private static let locale = Locale(identifier: "en_US")
+    private static let locale = Locale(identifier: "en_GB")
     /// 7 Sep 2026, noon UTC: the same calendar day in every time zone the tests may run in.
     private static let date = Date(timeIntervalSince1970: 1_788_782_400)
 
@@ -24,6 +24,11 @@ import Testing
         let set = WorkoutSet(weightKg: kg, weightLb: 155, reps: 12, done: true)
         let m = try #require(marks([set]).mark(.bestSet))
         #expect(RecordsText.bestSet(m, unit: .lb, locale: Self.locale) == "155 lb \u{00D7} 12 on 7 Sep")
+    }
+
+    @Test func dateFollowsTheLocalesOrder() {
+        #expect(RecordsText.date(Self.date, locale: Locale(identifier: "en_US")) == "Sep 7")
+        #expect(RecordsText.date(Self.date, locale: Locale(identifier: "en_GB")) == "7 Sep")
     }
 
     @Test func bestSessionCountsSets() throws {
