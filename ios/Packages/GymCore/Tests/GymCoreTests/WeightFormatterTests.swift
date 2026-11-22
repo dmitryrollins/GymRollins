@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GymCore
 
@@ -22,5 +23,18 @@ import Testing
         #expect(WeightFormatter.number(81.0) == "81")
         #expect(WeightFormatter.number(81.04) == "81")
         #expect(WeightFormatter.number(81.06) == "81.1")
+    }
+
+    @Test func volumeIsWholeAndGroupedInTheUnit() {
+        let us = Locale(identifier: "en_US")
+        #expect(WeightFormatter.volume(kg: 2268, unit: .lb, locale: us) == "5,000 lb")
+        #expect(WeightFormatter.volume(kg: 12_345.4, unit: .kg, locale: us) == "12,345 kg")
+    }
+
+    @Test func everyTenthOfAPoundSurvivesTheKgRoundTrip() {
+        for tenth in 662...6613 {   // 66.2-661.3 lb, the bodyweight range
+            let lb = Double(tenth) / 10
+            #expect(WeightFormatter.number(UnitConverter.fromKg(UnitConverter.toKg(lb, from: .lb), to: .lb)) == WeightFormatter.number(lb))
+        }
     }
 }

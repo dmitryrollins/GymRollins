@@ -22,4 +22,10 @@ public enum WeightFormatter {
         if rounded == rounded.rounded() { return String(Int(rounded)) }
         return String(format: "%.1f", rounded)
     }
+
+    /// A volume total in `unit`: whole number with the locale's digit grouping, e.g. "5,000 lb".
+    public static func volume(kg: Double, unit: WeightUnit, locale: Locale = .current) -> String {
+        let whole = UnitConverter.fromKg(kg, to: unit).rounded()
+        return "\(whole.formatted(.number.precision(.fractionLength(0)).locale(locale))) \(unit.rawValue)"
+    }
 }
