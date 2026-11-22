@@ -2,7 +2,7 @@ import Charts
 import GymCore
 import SwiftUI
 
-/// History (list) / Trends (Swift Charts e1RM line) for one exercise, opened from Logging's
+/// History (list) / Trends (metric switch and Swift Charts line) / Records for one exercise, opened from Logging's
 /// History chip (as a sheet, wrapped in its own `NavigationStack` at the presentation site) or
 /// pushed from Body's strength row (inside Body's existing `NavigationStack`). Never wraps its
 /// own `NavigationStack`: nesting one inside the caller's stack breaks the push from Body.
@@ -10,10 +10,21 @@ struct ExerciseHistoryView: View {
     let exerciseId: String
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
-    @State private var section = 0
+    @State private var section = Section.history
     @State private var history: [SessionResult] = []
-    @State private var sessions: [(date: Date, entry: WorkoutEntry)] = []
+    @State private var sessions: [ExerciseSession] = []
     @State private var strength: StrengthReport?
+
+    private enum Section: CaseIterable {
+        case history, trends, records
+        var title: String {
+            switch self {
+            case .history: "History"
+            case .trends: "Trends"
+            case .records: "Records"
+            }
+        }
+    }
 
     private var unit: WeightUnit { env.profile.unit }
     private var exerciseName: String { DisplayName.of(env.library.exercise(exerciseId)?.name ?? exerciseId) }
@@ -24,11 +35,15 @@ struct ExerciseHistoryView: View {
                 DisplayTitle(text: exerciseName, size: 30)
                 if let lift = StrengthLift.lift(forExercise: exerciseId) { strengthCard(lift) }
                 Picker("Section", selection: $section) {
-                    Text("History").tag(0)
-                    Text("Trends").tag(1)
+                    ForEach(Section.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                if section == 0 { historyList } else { trends }
+                .accessibilityIdentifier("history.section")
+                switch section {
+                case .history: historyList
+                case .trends: trends
+                case .records: EmptyView() // ExerciseRecordsContent fills this in a later task
+                }
             }
             .padding(20)
         }
@@ -36,7 +51,7 @@ struct ExerciseHistoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: exerciseId) {
             history = (try? env.workouts.history(exerciseId: exerciseId, limit: 20)) ?? []
-            sessions = (try? env.workouts.sessions(exerciseId: exerciseId, limit: 20)) ?? []
+            sessions = (try? env.workouts.exerciseSessions(exerciseId: exerciseId, limit: 10)) ?? []
         }
         .insightsRefresh {
             strength = StrengthLift.lift(forExercise: exerciseId) == nil ? nil : env.strengthReport()
@@ -100,62 +115,14 @@ struct ExerciseHistoryView: View {
 
     @ViewBuilder
     private var trends: some View {
-        if history.isEmpty {
+        if sessions.isEmpty {
             emptyState
         } else {
-            VStack(alignment: .leading, spacing: 10) {
-                SolidCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionLabel(text: "Est. 1RM")
-                        Chart(ExerciseTrends.points(sessions)) { point in
-                            LineMark(x: .value("Date", point.date), y: .value("e1RM", point.e1RMKg))
-                            PointMark(x: .value("Date", point.date), y: .value("e1RM", point.e1RMKg))
-                        }
-                        .foregroundStyle(Theme.accent)
-                        .frame(height: 140)
-                        .accessibilityIdentifier("history.chart")
-                    }
-                }
-                if let best = ExerciseTrends.bestSet(sessions) {
-                    SolidCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionLabel(text: "Best set")
-                            Text(WeightFormatter.format(kg: best.weightKg, lb: best.weightLb, unit: unit,
-                                                        includeSecondary: false) + " \u{00D7} \(best.reps)")
-                                .font(Theme.number(26))
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                }
-            }
+            ExerciseTrendsCard(title: nil, subtitle: "Each session, last 10", sessions: sessions, unit: unit)
         }
     }
 
     private var emptyState: some View {
         Text("No history yet.").foregroundStyle(Theme.textSecondary)
-    }
-}
-
-/// e1RM trend and best set from every working set of each session (not just the top-weight sets
-/// a progression `SessionResult` keeps), matching WorkoutMetrics and record detection.
-enum ExerciseTrends {
-    struct Point: Identifiable {
-        let id = UUID()
-        let date: Date
-        let e1RMKg: Double
-    }
-
-    /// One point per session (oldest first) at that session's best estimated 1RM.
-    static func points(_ sessions: [(date: Date, entry: WorkoutEntry)]) -> [Point] {
-        sessions.reversed().compactMap { session in
-            WorkoutMetrics.bestE1RM(session.entry).map { Point(date: session.date, e1RMKg: $0) }
-        }
-    }
-
-    static func bestSet(_ sessions: [(date: Date, entry: WorkoutEntry)]) -> WorkoutSet? {
-        sessions.compactMap { WorkoutMetrics.bestE1RMSet($0.entry) }.max { lhs, rhs in
-            (OneRepMax.estimate(weightKg: lhs.weightKg, reps: lhs.reps) ?? 0) <
-                (OneRepMax.estimate(weightKg: rhs.weightKg, reps: rhs.reps) ?? 0)
-        }
     }
 }

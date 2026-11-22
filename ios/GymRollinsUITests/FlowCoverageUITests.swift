@@ -229,7 +229,7 @@ final class FlowCoverageUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3 \u{00D7} 10 @ 150 lb (68 kg)"].waitForExistence(timeout: 5))
         app.buttons["Trends"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["history.chart"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Est. 1RM"].exists) // SectionLabel is sentence case (plan 40)
+        XCTAssertTrue(app.buttons["history.metric.e1RM"].exists)
     }
 
     // MARK: 4.4 Body: goal + trends

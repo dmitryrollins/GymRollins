@@ -31,6 +31,19 @@ import Testing
         #expect(SessionSeries.points([session(day: 0, [])], metric: .reps).isEmpty)
     }
 
+    /// 100 kg x 1 and 80 kg x 10 in one session: the 1RM is ~106.7 kg (from 80 x 10), not the 100 kg a top-weight
+    /// result would give, and an undone set never counts.
+    @Test func e1RMUsesEveryDoneWorkingSet() throws {
+        let entry = WorkoutEntry(exerciseId: "bench", sets: [
+            WorkoutSet(weightKg: 100, reps: 1, done: true),
+            WorkoutSet(weightKg: 80, reps: 10, done: true),
+            WorkoutSet(weightKg: 120, reps: 5, done: false)
+        ])
+        let one = ExerciseSession(workoutId: UUID(), date: Date(timeIntervalSince1970: 0), entry: entry)
+        let value = try #require(SessionSeries.points([one], metric: .e1RM).first?.value)
+        #expect(abs(value - 106.667) < 0.001)
+    }
+
     @Test func summaryHasLastBestAndChange() throws {
         let s = try #require(SessionSeries.summary([pt(100), pt(130, day: 1), pt(125, day: 2)]))
         #expect(s.last == 125)

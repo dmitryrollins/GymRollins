@@ -51,6 +51,7 @@ final class Boot {
         let options = LaunchOptions()
         guard options.uiTesting, options.diskStoreURL == nil else { return }
         UserDefaults.standard.removeObject(forKey: "bodySection")
+        UserDefaults.standard.removeObject(forKey: "trends.metric")
         #endif
     }
 
