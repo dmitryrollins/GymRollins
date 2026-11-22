@@ -26,4 +26,6 @@ struct InsightsMemo {
 
     var resolved: (key: DataKey, value: ResolvedActivities)?
     var snapshot: (key: SnapshotKey, value: InsightsSnapshot)?
+    /// The records of the whole history; they change only with the data.
+    var records: (key: DataKey, value: RecordBook)?
 }

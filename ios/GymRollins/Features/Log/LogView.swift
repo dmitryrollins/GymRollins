@@ -190,7 +190,8 @@ struct LogView: View {
 
     private func reload() {
         workouts = (try? env.workouts.recent(limit: limit)) ?? []
-        recordCounts = (try? env.workouts.recordCounts(ids: workouts.map(\.id))) ?? [:]
+        let book = env.recordBook()
+        recordCounts = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, book.newRecords(in: $0.id).count) })
         outside = env.resolvedActivities().shown
         items = LogTimeline.merge(workouts: workouts, outside: outside, complete: workouts.count < limit)
     }

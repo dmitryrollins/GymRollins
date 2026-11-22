@@ -206,7 +206,7 @@ struct WorkoutDetailView: View {
     private func load() async {
         do {
             workout = try env.workouts.workout(workoutId)
-            recordCount = try env.workouts.records(for: workoutId).count
+            recordCount = env.recordBook().newRecords(in: workoutId).count
             addedBy = try env.workouts.addedBy(workoutId)
         } catch {
             AppEnvironment.log.error("Load workout failed: \(error.localizedDescription, privacy: .public)")
