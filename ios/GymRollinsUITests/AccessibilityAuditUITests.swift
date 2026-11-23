@@ -843,3 +843,59 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["workout.clock"].waitForExistence(timeout: 10), "plain tap on Start was lost")
     }
 }
+
+// MARK: Exercise history (Trends, Records) and the Library detail's history row
+
+extension AccessibilityAuditUITests {
+    /// Opens Barbell Bench Press's history from Body › Strength.
+    private func openBenchHistory(_ app: XCUIApplication) {
+        app.tabBars.buttons["Body"].tap()
+        app.openBodySection("Strength")
+        let lift = app.buttons["body.lift.0025"]
+        XCTAssertTrue(lift.waitForExistence(timeout: 5))
+        lift.tap()
+        XCTAssertTrue(app.segmentedControls["history.section"].waitForExistence(timeout: 5))
+    }
+
+    func testExerciseTrendsAudit() {
+        let app = launch()
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Trends"].tap()
+        XCTAssertTrue(app.buttons["history.metric.volume"].waitForExistence(timeout: 5))
+        audit(app, "Exercise Trends")
+    }
+
+    /// The four metric chips sit side by side at the default size and must still be whole at an accessibility size.
+    func testExerciseTrendsAuditAtAccessibilitySize() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-UIPreferredContentSizeCategoryName",
+                                               DynamicTypeUITests.contentSize])
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Trends"].tap()
+        for metric in ["e1RM", "weight", "volume", "reps"] {
+            XCTAssertTrue(app.buttons["history.metric.\(metric)"].waitForExistence(timeout: 5), metric)
+        }
+        audit(app, "Exercise Trends (AX-XL)")
+    }
+
+    func testExerciseRecordsAudit() {
+        let app = launch()
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
+        audit(app, "Exercise Records")
+    }
+
+    func testLibraryDetailWithHistoryRowAudit() {
+        let app = launch()
+        app.tabBars.buttons["Library"].tap()
+        let search = app.librarySearch()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("barbell bench press")
+        let row = app.buttons["library.row.0025"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["detail.historyRow"].waitForExistence(timeout: 5))
+        audit(app, "Library detail")
+    }
+}
