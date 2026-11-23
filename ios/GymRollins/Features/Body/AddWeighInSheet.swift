@@ -62,7 +62,8 @@ struct AddWeighInSheet: View {
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(Theme.number(56))
-                    .frame(width: 130)
+                    // No fixed width: a pound value has one more digit and the text size scales the number.
+                    .frame(minWidth: 130)
                     .accessibilityIdentifier("weighin.value")
                 Text(unit.rawValue).font(.title3).foregroundStyle(Theme.textSecondary)
             }

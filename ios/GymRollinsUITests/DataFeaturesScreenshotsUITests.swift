@@ -60,6 +60,17 @@ final class DataFeaturesScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["history.section"].waitForExistence(timeout: 5))
     }
 
+    /// Drags the page up until the whole element sits above the tab bar, so a chart's x axis isn't cropped.
+    private func scrollWhole(_ app: XCUIApplication, _ id: String) {
+        let element = app.descendants(matching: .any)[id]
+        XCTAssertTrue(element.waitForExistence(timeout: 5), id)
+        let tabBar = app.tabBars.firstMatch
+        let limit = tabBar.exists ? tabBar.frame.minY : app.windows.firstMatch.frame.maxY
+        for _ in 0..<8 where element.frame.maxY > limit - 40 {
+            app.swipeUp(velocity: .slow)
+        }
+    }
+
     // MARK: Screens
 
     func test01TrendsEachMetric() throws {
@@ -71,7 +82,7 @@ final class DataFeaturesScreenshotsUITests: XCTestCase {
                 let chip = app.buttons["history.metric.\(metric)"]
                 XCTAssertTrue(chip.waitForExistence(timeout: 5), metric)
                 chip.tap()
-                if category != nil { app.swipeUp() } // the long page: the chart is below the fold at this size
+                if category != nil { scrollWhole(app, "history.chart") } // the long page: the chart is below the fold
                 settle()
                 try capture("01-trends-\(metric)", suffix)
             }
@@ -142,14 +153,15 @@ final class DataFeaturesScreenshotsUITests: XCTestCase {
             app.buttons["body.addWeighIn"].tapCenter()
             let value = app.textFields["weighin.value"]
             XCTAssertTrue(value.waitForExistence(timeout: 5))
-            value.tap()
-            value.press(forDuration: 1.0)
-            let selectAll = app.menuItems["Select All"]
-            if selectAll.waitForExistence(timeout: 1) { selectAll.tap() }
-            value.typeText("181.4")
+            // Select All is flaky here, so delete the prefilled digits one by one.
+            value.clearAndType("181.4")
+            XCTAssertEqual(value.value as? String, "181.4", "the field must hold exactly the typed weight")
             app.dismissKeyboardIfPresent()
             app.buttons["weighin.save"].tapCenter()
-            XCTAssertTrue(app.descendants(matching: .any)["body.entry.0"].waitForExistence(timeout: 5))
+            // The sheet closes, and the new value shows on Body › Weight (the seeded rows behind it don't count).
+            XCTAssertTrue(app.textFields["weighin.value"].waitForNonExistence(timeout: 5))
+            let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '181.4'")).firstMatch
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "the saved weight shows on Body")
             settle()
             try capture("05-body-weight", suffix)
             app.terminate()
