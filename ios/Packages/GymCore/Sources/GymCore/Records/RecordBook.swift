@@ -46,7 +46,8 @@ public struct ExerciseRecords: Sendable, Equatable {
     public let marks: [RecordType: RecordMark]
     /// Oldest first; one per session that raised the e1RM record (the first included).
     public let e1RMSteps: [RecordMark]
-    /// Types set as new records in the latest session.
+    /// Types whose record was set in the latest session. Empty for an exercise done only once, since nothing was
+    /// beaten.
     public let newInLatest: Set<RecordType>
 
     public func mark(_ type: RecordType) -> RecordMark? { marks[type] }
@@ -62,11 +63,13 @@ public struct RecordBook: Sendable, Equatable {
     public let exercises: [String: ExerciseRecords]
     private let newByWorkout: [UUID: [NewRecord]]
 
-    public init(workouts: [Workout]) {
+    /// `recordsExercise` says whether an exercise id is rep-based. Timed and cardio exercises have no records (their
+    /// sets carry a nominal one rep), so the app passes the library mode; an unknown id counts as rep-based.
+    public init(workouts: [Workout], recordsExercise: (String) -> Bool = { _ in true }) {
         var marks: [String: [RecordType: RecordMark]] = [:]
         var sessionCounts: [String: Int] = [:]
         var steps: [String: [RecordMark]] = [:]
-        var latestNew: [String: Set<RecordType>] = [:]
+        var latestWorkout: [String: UUID] = [:]
         var newByWorkout: [UUID: [NewRecord]] = [:]
 
         let ordered = workouts.sorted { ($0.startedAt, $0.id.uuidString) < ($1.startedAt, $1.id.uuidString) }
@@ -83,6 +86,8 @@ public struct RecordBook: Sendable, Equatable {
                 let sets = entries.flatMap(WorkoutMetrics.workingSets)
                 guard !sets.isEmpty else { continue }
                 sessionCounts[exerciseId, default: 0] += 1
+                latestWorkout[exerciseId] = workout.id
+                guard recordsExercise(exerciseId) else { continue }
 
                 let candidates = Self.candidates(entries: entries, sets: sets, workout: workout)
                 var improved: [(mark: RecordMark, previous: RecordMark)] = []
@@ -98,17 +103,19 @@ public struct RecordBook: Sendable, Equatable {
                 if let e1 = candidates[.e1RM], current[.e1RM] == e1 { steps[exerciseId, default: []].append(e1) }
 
                 let reported = Self.report(improved, exerciseId: exerciseId)
-                latestNew[exerciseId] = Set(reported.map(\.mark.type))
                 if !reported.isEmpty { newByWorkout[workout.id, default: []].append(contentsOf: reported) }
             }
         }
 
         var built: [String: ExerciseRecords] = [:]
         for (exerciseId, count) in sessionCounts {
+            let exerciseMarks = marks[exerciseId] ?? [:]
+            let newInLatest: Set<RecordType> = count > 1
+                ? Set(exerciseMarks.filter { $0.value.workoutId == latestWorkout[exerciseId] }.keys) : []
             built[exerciseId] = ExerciseRecords(exerciseId: exerciseId, sessionCount: count,
-                                                marks: marks[exerciseId] ?? [:],
+                                                marks: exerciseMarks,
                                                 e1RMSteps: steps[exerciseId] ?? [],
-                                                newInLatest: latestNew[exerciseId] ?? [])
+                                                newInLatest: newInLatest)
         }
         self.exercises = built
         self.newByWorkout = newByWorkout
@@ -155,22 +162,25 @@ public struct RecordBook: Sendable, Equatable {
     }
 
     /// Trims the raw improvements to what is worth showing: no best-for-1 (it equals heaviest), only the largest
-    /// rep target, and no rep target that merely repeats the new heaviest set.
+    /// new rep target of each set, and no rep target from the set that set the new heaviest.
     private static func report(_ improved: [(mark: RecordMark, previous: RecordMark)], exerciseId: String) -> [NewRecord] {
-        var items = improved.filter { $0.mark.type != .bestForReps(1) }
+        let items = improved.filter { $0.mark.type != .bestForReps(1) }
         let heaviestSet = items.first { $0.mark.type == .heaviest }?.mark.set
-        let repTypes = items.compactMap { item -> Int? in
-            if case .bestForReps(let n) = item.mark.type { return n }
+        func repTarget(_ type: RecordType) -> Int? {
+            if case .bestForReps(let n) = type { return n }
             return nil
         }
-        let largest = repTypes.max()
-        items = items.filter { item in
-            guard case .bestForReps(let n) = item.mark.type else { return true }
-            if n != largest { return false }
-            if let heaviestSet, item.mark.set?.id == heaviestSet.id { return false }
-            return true
+        var largestBySet: [UUID: Int] = [:]
+        for item in items {
+            guard let n = repTarget(item.mark.type), let id = item.mark.set?.id else { continue }
+            largestBySet[id] = max(largestBySet[id] ?? 0, n)
         }
-        return items.sorted { $0.mark.type < $1.mark.type }
+        let kept = items.filter { item in
+            guard let n = repTarget(item.mark.type) else { return true }
+            guard let id = item.mark.set?.id else { return false }
+            return n == largestBySet[id] && id != heaviestSet?.id
+        }
+        return kept.sorted { $0.mark.type < $1.mark.type }
             .map { NewRecord(exerciseId: exerciseId, mark: $0.mark, previous: $0.previous) }
     }
 }

@@ -89,7 +89,7 @@ import Testing
         let a = workout(day: 0, sets: [(100, 5)]), b = workout(day: 1, sets: [(105, 5)])
         let r = try #require(RecordBook(workouts: [a, b]).exercises["0025"])
         #expect(r.newInLatest.contains(.heaviest))
-        #expect(!r.newInLatest.contains(.bestForReps(1)))
+        #expect(r.newInLatest.contains(.bestForReps(1)), "the 1-rep row carries New though the summary trims it")
         let first = try #require(RecordBook(workouts: [a]).exercises["0025"])
         #expect(first.newInLatest.isEmpty)
     }
@@ -99,5 +99,68 @@ import Testing
         let r = try #require(RecordBook(workouts: [a, b]).exercises["pullup"])
         #expect(r.marks.isEmpty)
         #expect(r.sessionCount == 2)
+    }
+
+    @Test func oneSessionExerciseHasNoNewTypes() throws {
+        let a = workout(day: 0, sets: [(100, 5)])
+        let r = try #require(RecordBook(workouts: [a]).exercises["0025"])
+        #expect(!r.marks.isEmpty)
+        #expect(r.newInLatest.isEmpty)
+    }
+
+    @Test func newInLatestIgnoresTypesSetInEarlierSessions() throws {
+        let a = workout(day: 0, sets: [(100, 5)]), b = workout(day: 1, sets: [(105, 5)]), c = workout(day: 2, sets: [(60, 5)])
+        let r = try #require(RecordBook(workouts: [a, b, c]).exercises["0025"])
+        #expect(r.newInLatest.isEmpty)
+    }
+
+    @Test func timedExerciseHasNoRecordsEvenWithWeight() throws {
+        let a = workout(day: 0, exercise: "plank", sets: [(10, 1)]), b = workout(day: 1, exercise: "plank", sets: [(15, 1)])
+        let book = RecordBook(workouts: [a, b], recordsExercise: { $0 != "plank" })
+        #expect(book.newRecords(in: b.id).isEmpty)
+        let r = try #require(book.exercises["plank"])
+        #expect(r.marks.isEmpty)
+        #expect(r.newInLatest.isEmpty)
+        #expect(r.sessionCount == 2)
+        #expect(!RecordBook(workouts: [a, b]).newRecords(in: b.id).isEmpty, "rep-based by default")
+    }
+
+    @Test func eachSetKeepsItsOwnLargestNewRepTarget() {
+        let a = workout(day: 0, sets: [(125, 1), (100, 5), (90, 8)]), b = workout(day: 1, sets: [(104, 5), (92, 8)])
+        let new = RecordBook(workouts: [a, b]).newRecords(in: b.id)
+        #expect(new.map(\.mark.type) == [.bestForReps(5), .bestForReps(8), .bestSet])
+        #expect(new[0].mark.valueKg == 104 && new[0].previous.valueKg == 100)
+        #expect(new[1].mark.valueKg == 92)
+    }
+}
+
+/// Replay cost of the whole book (docs/testing/performance.md: under 50 ms). Timing tests only run with GYM_PERF=1.
+@Suite struct RecordBookTimingTests {
+    private func history(count: Int) -> [Workout] {
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        return (0..<count).map { i in
+            let start = base.addingTimeInterval(Double(i) * 86_400)
+            let entries = (0..<4).map { e in
+                WorkoutEntry(exerciseId: "ex\(e)", sets: (0..<3).map { s in
+                    WorkoutSet(weightKg: 40 + Double((i * 7 + e * 3 + s) % 60), reps: 5 + (i + s) % 6, done: true)
+                })
+            }
+            return Workout(startedAt: start, endedAt: start.addingTimeInterval(3_600), name: "Synthetic", entries: entries)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GYM_PERF"] == "1"), arguments: [160, 1_000])
+    func replayTime(count: Int) {
+        let workouts = history(count: count)
+        _ = RecordBook(workouts: workouts)
+        var times: [Double] = []
+        for _ in 0..<10 {
+            let t0 = ContinuousClock.now
+            _ = RecordBook(workouts: workouts)
+            let d = ContinuousClock.now - t0
+            times.append(Double(d.components.attoseconds) / 1e15 + Double(d.components.seconds) * 1000)
+        }
+        times.sort()
+        print("RECORDBOOK-REPLAY workouts=\(count) median_ms=\(times[5])")
     }
 }
