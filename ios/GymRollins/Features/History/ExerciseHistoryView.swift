@@ -15,6 +15,9 @@ struct ExerciseHistoryView: View {
     @State private var sessions: [ExerciseSession] = []
     @State private var strength: StrengthReport?
 
+    /// Reload when the exercise changes or a stored workout is edited or deleted (e.g. from a Records row).
+    private struct ReloadKey: Equatable { let exerciseId: String; let revision: Int }
+
     private enum Section: CaseIterable {
         case history, trends, records
         var title: String {
@@ -49,7 +52,7 @@ struct ExerciseHistoryView: View {
         }
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: exerciseId) {
+        .task(id: ReloadKey(exerciseId: exerciseId, revision: env.dataRevision)) {
             history = (try? env.workouts.history(exerciseId: exerciseId, limit: 20)) ?? []
             sessions = (try? env.workouts.exerciseSessions(exerciseId: exerciseId, limit: 10)) ?? []
         }

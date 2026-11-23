@@ -35,7 +35,7 @@ struct ExerciseTrendsCard: View {
                 if points.count >= 2 {
                     chart(points)
                 } else {
-                    Text("Log another session to see a trend.")
+                    Text(RecordsText.trendNote(sessionCount: sessions.count, pointCount: points.count, metric: metric))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
             }
@@ -70,6 +70,8 @@ struct ExerciseTrendsCard: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("history.metric.\(option.rawValue)")
     }
+
+    static func yIncludesZero(_ metric: SessionMetric) -> Bool { metric == .volume || metric == .reps }
 
     static func chipName(_ metric: SessionMetric) -> String {
         switch metric {
@@ -173,7 +175,9 @@ struct ExerciseTrendsCard: View {
         }
         // Room inside the plot so the first and last points (the best one is drawn larger) stay off the axis labels.
         .chartXScale(range: .plotDimension(startPadding: 10, endPadding: 14))
-        .chartYScale(range: .plotDimension(startPadding: 8, endPadding: 8))
+        // Weight lines start near their lowest value so a 5 % climb is visible; volume and reps keep their zero.
+        .chartYScale(domain: .automatic(includesZero: Self.yIncludesZero(metric)),
+                     range: .plotDimension(startPadding: 8, endPadding: 8))
         .chartYAxisLabel(yTitle, position: .top, alignment: .leading)
         .frame(height: chartHeight)
         .accessibilityIdentifier("history.chart")
