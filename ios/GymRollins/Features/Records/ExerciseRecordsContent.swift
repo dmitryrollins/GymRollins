@@ -31,21 +31,29 @@ struct ExerciseRecordsContent: View {
 
     private func topCard(_ records: ExerciseRecords) -> some View {
         SolidCard {
-            HStack(alignment: .top, spacing: 12) {
-                stat("Estimated 1RM", records.mark(.e1RM).map { RecordsText.converted(kg: $0.valueKg, unit: unit) },
-                     Theme.record, "e1RM")
-                stat("Heaviest", records.mark(.heaviest).map { RecordsText.weight($0, unit: unit) },
-                     Theme.textPrimary, "heaviest")
-                stat("Best session", records.mark(.bestSession).map { WeightFormatter.volume(kg: $0.valueKg, unit: unit) },
-                     Theme.textPrimary, "session")
+            // Side by side while the three numbers fit whole; stacked when they don't (big numbers, large text
+            // sizes) rather than shrunk until the audit flags them clipped.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) { topStats(records) }
+                VStack(alignment: .leading, spacing: 12) { topStats(records) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func topStats(_ records: ExerciseRecords) -> some View {
+        stat("Estimated 1RM", records.mark(.e1RM).map { RecordsText.converted(kg: $0.valueKg, unit: unit) },
+             Theme.record, "e1RM")
+        stat("Heaviest", records.mark(.heaviest).map { RecordsText.weight($0, unit: unit) },
+             Theme.textPrimary, "heaviest")
+        stat("Best session", records.mark(.bestSession).map { WeightFormatter.volume(kg: $0.valueKg, unit: unit) },
+             Theme.textPrimary, "session")
     }
 
     private func stat(_ label: String, _ value: String?, _ color: Color, _ id: String) -> some View {
         let text = value ?? "\u{2014}"
         return VStack(alignment: .leading, spacing: 2) {
-            Text(text).font(Theme.number(22)).foregroundStyle(color).minimumScaleFactor(0.6).lineLimit(1)
+            Text(text).font(Theme.number(20)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
             Text(label).font(.caption).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

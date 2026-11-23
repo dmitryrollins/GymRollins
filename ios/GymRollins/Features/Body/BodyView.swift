@@ -155,7 +155,14 @@ struct BodyView: View {
                     }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Text(startText).font(Theme.number(44)).foregroundStyle(Theme.textPrimary)
+                    // The start weight carries its unit on screen as the goal does, so what is read out is what is seen.
+                    HStack(alignment: .lastTextBaseline, spacing: 4) {
+                        Text(startText).font(Theme.number(44)).foregroundStyle(Theme.textPrimary)
+                        if trend.currentKg ?? trend.startKg != nil {
+                            Text(unit.rawValue).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                     Text("\u{2192}").font(.subheadline).foregroundStyle(Theme.textSecondary)
                     Text(goalText).font(Theme.number(44)).foregroundStyle(Theme.accent)
                 }
