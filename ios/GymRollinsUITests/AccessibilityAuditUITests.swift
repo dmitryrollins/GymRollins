@@ -914,4 +914,48 @@ extension AccessibilityAuditUITests {
         XCTAssertTrue(app.buttons["detail.historyRow"].waitForExistence(timeout: 5))
         audit(app, "Library detail")
     }
+
+    /// Records at an accessibility size: the Records section's best-weight-by-reps rows keep "3 reps" and "150 lb"
+    /// whole.
+    func testExerciseRecordsAuditAtAccessibilitySize() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-UIPreferredContentSizeCategoryName",
+                                               DynamicTypeUITests.contentSize])
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
+        audit(app, "Exercise Records (AX-XL)")
+    }
+
+    /// Finishes a workout that beats the seeded bench history, so the summary lists new records.
+    private func finishWorkoutWithRecords(_ app: XCUIApplication) {
+        app.startWorkout()
+        app.openExercise("0025")
+        for index in 2...4 { app.textFields["logging.set.\(index).reps"].clearAndType("10") }
+        app.dismissKeyboardIfPresent()
+        app.buttons["logging.logAll"].tapCenter()
+        app.openNextExercise()
+        app.backToOverview()
+        app.buttons["workout.finish"].tapCenter()
+        XCTAssertTrue(app.buttons["finish.discardEmpty"].waitForExistence(timeout: 3))
+        app.buttons["finish.discardEmpty"].tap()
+        XCTAssertTrue(app.buttons["summary.record.0"].waitForExistence(timeout: 5))
+    }
+
+    /// The summary's record rows and Volume tile at an accessibility size.
+    func testSummaryWithRecordsAuditAtAccessibilitySize() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-UIPreferredContentSizeCategoryName",
+                                               DynamicTypeUITests.contentSize])
+        finishWorkoutWithRecords(app)
+        audit(app, "Summary with records (AX-XL)")
+    }
+
+    /// The Records sheet opened from a summary row, at an accessibility size.
+    func testSummaryRecordsSheetAuditAtAccessibilitySize() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-UIPreferredContentSizeCategoryName",
+                                               DynamicTypeUITests.contentSize])
+        finishWorkoutWithRecords(app)
+        app.buttons["summary.record.0"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
+        audit(app, "Records sheet (AX-XL)")
+    }
 }

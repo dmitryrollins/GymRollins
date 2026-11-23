@@ -94,4 +94,31 @@ import Testing
         #expect(total.detail == "Best session volume, up from 2,601 lb")
         #expect(total.value == "2,758 lb")
     }
+
+    @Test func recordsEmptyTextTellsNeverDoneFromNoWeight() {
+        #expect(RecordsText.noRecords(sessionCount: 0) == "No records yet. Finish a set of this exercise to start.")
+        #expect(RecordsText.noRecords(sessionCount: 3) == "No records yet. Records count sets with a weight.")
+    }
+
+    @Test func trendNoteSaysWhyThereIsNoWeightLine() {
+        let noWeight = "No weight logged for this exercise. Reps shows each session."
+        let another = "Log another session to see a trend."
+        for metric in [SessionMetric.e1RM, .weight, .volume] {
+            #expect(RecordsText.trendNote(sessionCount: 3, pointCount: 0, metric: metric) == noWeight)
+            #expect(RecordsText.trendNote(sessionCount: 1, pointCount: 0, metric: metric) == another)
+            #expect(RecordsText.trendNote(sessionCount: 3, pointCount: 1, metric: metric) == another)
+        }
+        #expect(RecordsText.trendNote(sessionCount: 3, pointCount: 0, metric: .reps) == another)
+    }
+
+    @Test func onlyWeightLinesLeaveOutZero() {
+        #expect(!ExerciseTrendsCard.yIncludesZero(.e1RM))
+        #expect(!ExerciseTrendsCard.yIncludesZero(.weight))
+        #expect(ExerciseTrendsCard.yIncludesZero(.volume))
+        #expect(ExerciseTrendsCard.yIncludesZero(.reps))
+    }
+
+    @Test func unbrokenKeepsNumberAndUnitTogether() {
+        #expect(RecordsText.unbroken("206.7 lb") == "206.7\u{00A0}lb")
+    }
 }

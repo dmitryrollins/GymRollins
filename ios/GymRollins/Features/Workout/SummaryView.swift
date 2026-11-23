@@ -13,15 +13,17 @@ struct SummaryView: View {
 
     /// Records this workout set, from the whole history. `summary.records` is only the saved (older-format) copy.
     private var newRecords: [NewRecord] { env.recordBook().newRecords(in: workout.id) }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let records = newRecords
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                statGrid
+                statGrid(recordCount: records.count)
                 CalorieCard(estimate: env.calories.estimate(workout), healthStatus: env.health.exportStatus(for: workout),
                             prefix: "summary")
-                if !newRecords.isEmpty { recordsCard }
+                if !records.isEmpty { recordsCard(records) }
                 if let learned { learnedCard(learned) }
                 SummaryInsightsSection(workout: workout)
                 exerciseList
@@ -65,19 +67,23 @@ struct SummaryView: View {
 
     // MARK: Stat grid
 
-    private var statGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+    /// Two tiles a row; one at accessibility sizes, where a value such as "4,650 lb" would not fit half the width.
+    private func statGrid(recordCount: Int) -> some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())]
+                                                           : [GridItem(.flexible()), GridItem(.flexible())]
+        return LazyVGrid(columns: columns, spacing: 8) {
             stat(label: "Duration", value: DurationFormatter.clock(summary.durationSeconds), identifier: "summary.duration")
             stat(label: "Sets", value: "\(summary.workingSets)", identifier: "summary.sets")
             stat(label: "Volume", value: volumeText, identifier: "summary.volume")
-            stat(label: "Records", value: "\(newRecords.count)", identifier: "summary.records", tint: Theme.record)
+            stat(label: "Records", value: "\(recordCount)", identifier: "summary.records", tint: Theme.record)
         }
     }
 
     private func stat(label: String, value: String, identifier: String, tint: Color = Theme.textPrimary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(Theme.textSecondary)
-            Text(value).font(Theme.number(28)).foregroundStyle(tint).accessibilityIdentifier(identifier)
+            Text(RecordsText.unbroken(value)).font(Theme.number(28)).foregroundStyle(tint)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(identifier)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -90,13 +96,13 @@ struct SummaryView: View {
 
     // MARK: Records
 
-    private var recordsCard: some View {
+    private func recordsCard(_ records: [NewRecord]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("NEW RECORDS")
                 .font(.footnote.weight(.bold))
                 .kerning(0.7)
                 .foregroundStyle(Theme.record)
-            ForEach(Array(newRecords.enumerated()), id: \.offset) { index, record in
+            ForEach(Array(records.enumerated()), id: \.offset) { index, record in
                 recordRow(record, index: index)
             }
         }
@@ -111,18 +117,38 @@ struct SummaryView: View {
     private func recordRow(_ record: NewRecord, index: Int) -> some View {
         let line = RecordsText.summaryLine(record, unit: env.profile.unit)
         return Button { recordsExercise = record.exerciseId } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(exerciseName(record.exerciseId))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                    Text(line.detail).font(.caption).foregroundStyle(Theme.textSecondary)
+            let title = VStack(alignment: .leading, spacing: 2) {
+                Text(exerciseName(record.exerciseId))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(line.detail).font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            let value = Text(RecordsText.unbroken(line.value)).font(Theme.number(17)).foregroundStyle(Theme.record)
+                .fixedSize(horizontal: false, vertical: true)
+            let chevron = Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
+            // Beside each other while they fit; at accessibility sizes the value goes under the text, so neither is
+            // squeezed into a sliver where words break.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
+                        VStack(alignment: .leading, spacing: 6) {
+                            title
+                            value
+                        }
+                        Spacer(minLength: 8)
+                        chevron
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
+                        title
+                        Spacer(minLength: 8)
+                        value
+                        chevron
+                    }
                 }
-                Spacer(minLength: 8)
-                Text(line.value).font(Theme.number(17)).foregroundStyle(Theme.record)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textTertiary)
-                    .accessibilityHidden(true)
             }
             .contentShape(.rect)
         }

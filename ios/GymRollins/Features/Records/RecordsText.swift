@@ -3,6 +3,25 @@ import GymCore
 
 /// The strings of the Records screen, unit-aware and locale-injectable so they can be tested.
 enum RecordsText {
+    /// What Records and Trends say when there is nothing to chart: one line for an exercise never done, another when
+    /// sessions exist but none has a weighted working set (timed, cardio and bodyweight sets).
+    static func noRecords(sessionCount: Int) -> String {
+        sessionCount == 0 ? "No records yet. Finish a set of this exercise to start."
+                          : "No records yet. Records count sets with a weight."
+    }
+
+    /// The note under the Trends stats when the chart can't draw (fewer than two points). A weight metric with no
+    /// values over two or more sessions says why instead of asking for another session.
+    static func trendNote(sessionCount: Int, pointCount: Int, metric: SessionMetric) -> String {
+        if sessionCount >= 2, pointCount == 0, metric != .reps {
+            return "No weight logged for this exercise. Reps shows each session."
+        }
+        return "Log another session to see a trend."
+    }
+
+    /// A value with its unit that never breaks between the number and the unit.
+    static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
+
     static func repsLabel(_ reps: Int) -> String { reps == 1 ? "1 rep" : "\(reps) reps" }
 
     /// Day and abbreviated month in the locale's own order ("12 Oct", "Oct 12"), formatted as the history list does.

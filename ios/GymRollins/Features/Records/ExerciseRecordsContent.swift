@@ -9,6 +9,7 @@ struct ExerciseRecordsContent: View {
     let exerciseId: String
     @Environment(AppEnvironment.self) private var env
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var unit: WeightUnit { env.profile.unit }
 
     var body: some View {
@@ -21,7 +22,7 @@ struct ExerciseRecordsContent: View {
                 if records.e1RMSteps.count >= 2 { chartCard(records.e1RMSteps) }
             }
         } else {
-            Text("No records yet. Finish a set of this exercise to start.")
+            Text(RecordsText.noRecords(sessionCount: records?.sessionCount ?? 0))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("records.empty")
         }
@@ -73,17 +74,37 @@ struct ExerciseRecordsContent: View {
                     SectionLabel(text: "Best weight by reps").padding(.bottom, 6)
                     ForEach(rows, id: \.0) { n, mark in
                         link(mark.workoutId, id: "records.reps.\(n)") {
-                            HStack(spacing: 8) {
-                                Text(RecordsText.repsLabel(n)).foregroundStyle(Theme.textPrimary)
-                                if records.newInLatest.contains(.bestForReps(n)) { Badge(text: "New", kind: .record) }
-                                Spacer()
-                                Text(RecordsText.weight(mark, unit: unit)).font(Theme.number(17))
-                                    .foregroundStyle(Theme.textPrimary)
-                                Text(RecordsText.date(mark.date)).font(.footnote).foregroundStyle(Theme.textSecondary)
-                            }
+                            repsRow(n, mark, new: records.newInLatest.contains(.bestForReps(n)))
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// One line while it fits; at accessibility sizes the weight and date go under the label so no value breaks.
+    @ViewBuilder
+    private func repsRow(_ n: Int, _ mark: RecordMark, new: Bool) -> some View {
+        let label = HStack(spacing: 8) {
+            Text(RecordsText.repsLabel(n)).foregroundStyle(Theme.textPrimary)
+            if new { Badge(text: "New", kind: .record) }
+        }
+        let weight = Text(RecordsText.unbroken(RecordsText.weight(mark, unit: unit))).font(Theme.number(17))
+            .foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+        let date = Text(RecordsText.date(mark.date)).font(.footnote).foregroundStyle(Theme.textSecondary)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                label
+                weight
+                date
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 8) {
+                label
+                Spacer()
+                weight
+                date
             }
         }
     }
