@@ -129,6 +129,10 @@ struct ExerciseTrendsCard: View {
 
     // MARK: Chart
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The plot's height, growing with the text size so the axis labels keep their room.
+    @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 150
+
     private func chart(_ points: [SessionPoint]) -> some View {
         let bestValue = points.map(\.value).max()
         let yTitle = metric == .reps ? "Reps" : unit.rawValue
@@ -141,13 +145,37 @@ struct ExerciseTrendsCard: View {
                     .symbolSize(point.value == bestValue ? 110 : 40)
             }
         }
+        // Days, not months: the sessions of one month would otherwise all read "Sep". Fewer marks at accessibility
+        // sizes, where the labels are big, and a plot that grows with the text so the labels never stack.
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                AxisValueLabel(format: .dateTime.month(.abbreviated))
+            // Charts' own pick at the default size; just the first and last session at accessibility sizes, where it
+            // would still fit three labels and set them on top of each other.
+            if dynamicTypeSize.isAccessibilitySize, let first = points.first?.date, let last = points.last?.date {
+                // Each label hangs inward from its own end of the line, so neither is pushed off the plot.
+                AxisMarks(values: [first]) { _ in
+                    AxisValueLabel(anchor: .topLeading, collisionResolution: .disabled) {
+                        Text(first, format: .dateTime.day().month(.abbreviated))
+                    }
+                }
+                AxisMarks(values: [last]) { _ in
+                    AxisValueLabel(anchor: .topTrailing, collisionResolution: .disabled) {
+                        Text(last, format: .dateTime.day().month(.abbreviated))
+                    }
+                }
+            } else {
+                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                }
             }
         }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 3 : 4))
+        }
+        // Room inside the plot so the first and last points (the best one is drawn larger) stay off the axis labels.
+        .chartXScale(range: .plotDimension(startPadding: 10, endPadding: 14))
+        .chartYScale(range: .plotDimension(startPadding: 8, endPadding: 8))
         .chartYAxisLabel(yTitle, position: .top, alignment: .leading)
-        .frame(height: 150)
+        .frame(height: chartHeight)
         .accessibilityIdentifier("history.chart")
         .accessibilityChartDescriptor(TrendsDescriptor(metricName: Self.chipName(metric), unitName: yTitle,
                                                        points: points.map { ($0.date, shown($0.value)) }))
