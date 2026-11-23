@@ -44,22 +44,31 @@ struct ExerciseTrendsCard: View {
 
     // MARK: Metric switch
 
+    /// One row while the four names fit whole; two rows of two when they don't (accessibility text sizes), so no
+    /// name breaks across lines.
     private var chips: some View {
-        HStack(spacing: 8) {
-            ForEach(SessionMetric.allCases, id: \.self) { option in
-                let selected = option == metric
-                Button { metricRaw = option.rawValue } label: {
-                    Text(Self.chipName(option))
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
-                        .background(selected ? Theme.primaryFill : Theme.cardInner, in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("history.metric.\(option.rawValue)")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(SessionMetric.allCases, id: \.self, content: chip) }
+            VStack(spacing: 8) {
+                HStack(spacing: 8) { ForEach(Array(SessionMetric.allCases.prefix(2)), id: \.self, content: chip) }
+                HStack(spacing: 8) { ForEach(Array(SessionMetric.allCases.dropFirst(2)), id: \.self, content: chip) }
             }
         }
+    }
+
+    private func chip(_ option: SessionMetric) -> some View {
+        let selected = option == metric
+        return Button { metricRaw = option.rawValue } label: {
+            Text(Self.chipName(option))
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                .background(selected ? Theme.primaryFill : Theme.cardInner, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("history.metric.\(option.rawValue)")
     }
 
     static func chipName(_ metric: SessionMetric) -> String {

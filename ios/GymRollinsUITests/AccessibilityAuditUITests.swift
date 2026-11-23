@@ -877,6 +877,22 @@ extension AccessibilityAuditUITests {
         audit(app, "Exercise Trends (AX-XL)")
     }
 
+    /// At an accessibility size the metric chips keep their words whole: each is one line (the same height as the
+    /// others) and sits inside the screen, whether they stay in a row or wrap onto two.
+    func testMetricChipsKeepTheirWordsWholeAtAccessibilitySize() {
+        let app = XCUIApplication.launchReady(["-seedHistory", "-UIPreferredContentSizeCategoryName",
+                                               DynamicTypeUITests.contentSize])
+        openBenchHistory(app)
+        app.segmentedControls["history.section"].buttons["Trends"].tap()
+        let chips = ["e1RM", "weight", "volume", "reps"].map { app.buttons["history.metric.\($0)"] }
+        for chip in chips { XCTAssertTrue(chip.waitForExistence(timeout: 5)) }
+        let width = app.windows.firstMatch.frame.width
+        let heights = Set(chips.map { Int($0.frame.height.rounded()) })
+        XCTAssertEqual(heights.count, 1, "chips differ in height (a word wrapped): \(chips.map(\.frame))")
+        for chip in chips { XCTAssertLessThanOrEqual(chip.frame.maxX, width, "\(chip.frame)") }
+        XCTAssertLessThan(chips[0].frame.height, 70, "a chip is taller than one line: \(chips[0].frame)")
+    }
+
     func testExerciseRecordsAudit() {
         let app = launch()
         openBenchHistory(app)
