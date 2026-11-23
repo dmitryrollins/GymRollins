@@ -82,18 +82,26 @@ struct ExerciseTrendsCard: View {
 
     // MARK: Stats
 
+    /// Three columns while the numbers and their labels fit whole; stacked at large text sizes, where a column would
+    /// break words ("Sep-tember") and crowd the numbers.
     private func stats(_ summary: SeriesSummary?) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            stat("Last session", summary.map { valueText($0.last) } ?? "\u{2014}", Theme.accent, "last")
-            stat("Best", summary.map { valueText($0.best) } ?? "\u{2014}", Theme.record, "best")
-            stat(summary.map { "Since \($0.since.formatted(.dateTime.month(.wide)))" } ?? "Change",
-                 summary.map { changeText($0.changePercent) } ?? "\u{2014}", Theme.textPrimary, "change")
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) { statViews(summary) }
+            VStack(alignment: .leading, spacing: 12) { statViews(summary) }
         }
+    }
+
+    @ViewBuilder
+    private func statViews(_ summary: SeriesSummary?) -> some View {
+        stat("Last session", summary.map { valueText($0.last) } ?? "\u{2014}", Theme.accent, "last")
+        stat("Best", summary.map { valueText($0.best) } ?? "\u{2014}", Theme.record, "best")
+        stat(summary.map { "Since \($0.since.formatted(.dateTime.month(.wide)))" } ?? "Change",
+             summary.map { changeText($0.changePercent) } ?? "\u{2014}", Theme.textPrimary, "change")
     }
 
     private func stat(_ label: String, _ value: String, _ color: Color, _ id: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(Theme.number(22)).foregroundStyle(color).minimumScaleFactor(0.6).lineLimit(1)
+            Text(value).font(Theme.number(22)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
             Text(label).font(.caption).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
