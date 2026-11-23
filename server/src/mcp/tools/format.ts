@@ -32,6 +32,16 @@ export function displayWeight(kg: number, unit: WeightUnit, storedLb?: number | 
     : `${formatNumber(kg)} kg (${formatNumber(lb)} lb)`
 }
 
+/**
+ * A volume in the owner's unit first, whole numbers with grouping: "7,675 lb (3,481 kg)" for lb, "3,481 kg (7,675 lb)"
+ * for kg — the app shows volume the same way (WeightFormatter.volume), so an agent can quote it as is.
+ */
+export function displayVolume(kg: number, unit: WeightUnit): string {
+  const whole = (v: number) => Math.round(v).toLocaleString('en-US')
+  const lb = kg / KG_PER_LB
+  return unit === 'lb' ? `${whole(lb)} lb (${whole(kg)} kg)` : `${whole(kg)} kg (${whole(lb)} lb)`
+}
+
 /** A weight as tools answer it: kg, the stored pound number when there is one (weight_lb), and the display. */
 export function weight(
   kg: number,

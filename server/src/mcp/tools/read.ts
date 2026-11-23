@@ -5,6 +5,7 @@ import { exerciseMap, ownerUnit, preferenceMap, WEEKDAYS } from './common.ts'
 import {
   clamp,
   daysBefore,
+  displayVolume,
   isoDate,
   parseBound,
   round,
@@ -147,13 +148,15 @@ const byPosition = <T extends { position: number }>(xs: T[]): T[] =>
 
 function workoutSummary(w: WorkoutRow, names: Map<string, ExerciseRow>, unit: WeightUnit) {
   const entries = byPosition(w.workout_entries)
+  const volumeKg = entries.reduce((v, e) => v + setVolumeKg(e.workout_sets), 0)
   return {
     id: w.id,
     date: isoDate(w.started_at),
     name: w.name,
     duration_min: durationMin(w),
     working_sets: entries.reduce((n, e) => n + workingSets(e.workout_sets).length, 0),
-    volume_kg: round(entries.reduce((v, e) => v + setVolumeKg(e.workout_sets), 0), 1),
+    volume_kg: round(volumeKg, 1),
+    volume_display: displayVolume(volumeKg, unit),
     top_sets: entries.flatMap((e) => {
       const top = topSet(e.workout_sets)
       if (!top) return []
@@ -241,6 +244,7 @@ export async function getWorkout({ db }: ToolCtx, args: { id: string }): Promise
     duration_min: summary.duration_min,
     working_sets: summary.working_sets,
     volume_kg: summary.volume_kg,
+    volume_display: summary.volume_display,
     measured: m === undefined ? null : measuredText(m),
     unit,
     entries: byPosition(w.workout_entries).map((e) => entryDetail(e, names, unit)),

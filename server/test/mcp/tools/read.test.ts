@@ -328,6 +328,20 @@ test('get_workout: a set shows its stored pound number', async () => {
   assertEquals(out.entries[0].sets[0].weight_display, '45 lb (20.4 kg)')
 })
 
+test('volume reads in the owner unit first: list_workouts, get_workout and the weekly summary', async () => {
+  const lb = await ctx((d) => (d.profile = { ...d.profile!, unit: 'lb' }))
+  const list = json(await listWorkouts(lb, {}))
+  const pull = list.workouts[1]
+  assertEquals(pull.volume_kg, 1440)
+  assertEquals(pull.volume_display, '3,175 lb (1,440 kg)')
+  const detail = json(await getWorkout(lb, { id: pull.id }))
+  assertEquals(detail.volume_display, '3,175 lb (1,440 kg)')
+  const summary = json(await getTrainingSummary(lb, { weeks: 4 }))
+  assertEquals(summary.weekly[2].volume_display, '7,675 lb (3,481 kg)')
+  const kg = json(await listWorkouts(await ctx((d) => (d.profile = { ...d.profile!, unit: 'kg' })), {}))
+  assertEquals(kg.workouts[1].volume_display, '1,440 kg (3,175 lb)')
+})
+
 /** What the Apple Watch recorded during the Saturday workout of owner.json, and an effort rated on Tuesday's. */
 const MEASURED: WorkoutMeasurementRow[] = [
   {

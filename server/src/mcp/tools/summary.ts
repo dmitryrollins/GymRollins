@@ -5,6 +5,7 @@ import {
   bestE1rm,
   clamp,
   daysBefore,
+  displayVolume,
   isoDate,
   mondayOf,
   round,
@@ -54,7 +55,13 @@ function sessionsByExercise(workouts: WorkoutRow[]): Map<string, Session[]> {
   return out
 }
 
-function weekly(workouts: WorkoutRow[], start: Date, weeks: number, names: Map<string, ExerciseRow>) {
+function weekly(
+  workouts: WorkoutRow[],
+  start: Date,
+  weeks: number,
+  names: Map<string, ExerciseRow>,
+  unit: WeightUnit,
+) {
   return Array.from({ length: weeks }, (_, i) => {
     const from = start.getTime() + i * WEEK_MS
     const inWeek = workouts.filter((w) => {
@@ -68,11 +75,13 @@ function weekly(workouts: WorkoutRow[], start: Date, weeks: number, names: Map<s
       sets[bp] = (sets[bp] ?? 0) + workingSets(e.workout_sets).length
       volume[bp] = (volume[bp] ?? 0) + setVolumeKg(e.workout_sets)
     }
+    const total = Object.values(volume).reduce((a, b) => a + b, 0)
     return {
       week_start: isoDate(new Date(from).toISOString()),
       sessions: inWeek.length,
       working_sets: Object.values(sets).reduce((a, b) => a + b, 0),
-      volume_kg: round(Object.values(volume).reduce((a, b) => a + b, 0), 1),
+      volume_kg: round(total, 1),
+      volume_display: displayVolume(total, unit),
       sets_by_body_part: sets,
       volume_kg_by_body_part: Object.fromEntries(Object.entries(volume).map(([k, v]) => [k, round(v, 1)])),
     }
@@ -143,7 +152,7 @@ export async function getTrainingSummary(
   ])
   const names = await exerciseMap(db, workouts.flatMap((w) => w.workout_entries.map((e) => e.exercise_id)))
   const byExercise = sessionsByExercise(workouts)
-  const week = weekly(workouts, windowStart, weeks, names)
+  const week = weekly(workouts, windowStart, weeks, names, unit)
   const slopeFrom = daysBefore(now, BODYWEIGHT_SLOPE_DAYS).getTime()
   const latest = bodyweight[bodyweight.length - 1]
   return ok({
