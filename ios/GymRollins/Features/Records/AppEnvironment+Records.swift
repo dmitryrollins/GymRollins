@@ -10,7 +10,10 @@ extension AppEnvironment {
         let key = insightsDataKey()
         if let key, let memo = insightsMemo.records, memo.key == key { return memo.value }
         do {
-            let book = RecordBook(workouts: try workouts.finished(since: .distantPast))
+            // Timed and cardio exercises have no records; an id the library doesn't know counts as rep-based.
+            let library = library
+            let book = RecordBook(workouts: try workouts.finished(since: .distantPast),
+                                  recordsExercise: { library.exercise($0)?.mode ?? .reps == .reps })
             if let key { insightsMemo.records = (key, book) }
             return book
         } catch {

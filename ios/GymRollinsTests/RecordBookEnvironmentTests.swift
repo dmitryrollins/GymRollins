@@ -47,4 +47,19 @@ import Testing
         #expect(first == second)
         #expect(env.insightsMemo.records?.key == key)
     }
+
+    /// Timed exercises have no records (spec 3.1); the app passes the library's mode into the book.
+    @Test func timedExercisesGetNoRecordsFromTheLibraryMode() throws {
+        let env = try makeEnv()
+        let timed = try #require(env.library.exercises.first { $0.mode != .reps })
+        func timedWorkout(day: Int, kg: Double) -> Workout {
+            let start = Date(timeIntervalSince1970: 1_800_000_000).addingTimeInterval(Double(day) * 86_400)
+            return Workout(startedAt: start, endedAt: start.addingTimeInterval(600), name: "Core",
+                           entries: [WorkoutEntry(exerciseId: timed.id, sets: [WorkoutSet(weightKg: kg, reps: 1, done: true)])],
+                           source: .import)
+        }
+        try env.workouts.save(timedWorkout(day: 0, kg: 10))
+        try env.workouts.save(timedWorkout(day: 1, kg: 15))
+        #expect(env.recordBook().exercises[timed.id]?.marks.isEmpty == true)
+    }
 }
