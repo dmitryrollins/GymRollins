@@ -157,6 +157,8 @@ final class DataFeaturesScreenshotsUITests: XCTestCase {
             value.clearAndType("181.4")
             XCTAssertEqual(value.value as? String, "181.4", "the field must hold exactly the typed weight")
             app.dismissKeyboardIfPresent()
+            // At an accessibility size the sheet is taller than the screen: scroll Save into view first.
+            for _ in 0..<6 where !app.buttons["weighin.save"].isHittable { app.swipeUp() }
             app.buttons["weighin.save"].tapCenter()
             // The sheet closes, and the new value shows on Body › Weight (the seeded rows behind it don't count).
             XCTAssertTrue(app.textFields["weighin.value"].waitForNonExistence(timeout: 5))
