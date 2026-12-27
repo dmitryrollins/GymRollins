@@ -1,6 +1,7 @@
 # 3D exercises: design
 
-Status: approved by the owner on 2026-12-27, including the library's origin (see Risks) and the fork. Date: 2026-12-27.
+Status: approved by the owner on 2026-12-27, including the library's origin (see Risks) and the fork.
+The look was approved the same day from a clickable mockup. Date: 2026-12-27.
 
 Source: [cihataykas/talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises), version 2.0.2,
 commit `bb23e63eb1ffb52d192842584e12abadb783ffe4`, MIT.
@@ -39,9 +40,11 @@ exercise and between sets.
 ## What the user sees
 
     ┌──────────────────────────────┐
+    │        ( 3D | Photos )       │
     │                              │
-    │     3D body, moving          │   same 3:2 card as the photo
-    │                        [⏸]  │
+    │     3D body, moving          │   10:9 card with 3D, 3:2 without
+    │                              │
+    │ [AI]                    [⏸]  │
     └──────────────────────────────┘
      (Right form) (Elbows flare out) (Bar path drifts)   scrolls sideways
 
@@ -49,19 +52,45 @@ exercise and between sets.
      History and records                          >
      [ Instructions | Muscles | Equipment ]
 
+**The card**
+
 - The photo shows first. 3D fades in over it when its first frame is drawn. There is no error message on failure.
-- Dragging sideways turns the body, and pinching zooms. **Dragging up or down still scrolls the page.** The upstream
-  player takes every drag, so this needs a change in our copy.
-- "Right form" is selected at first. Choosing a mistake moves the camera to that part of the body and plays it, and
-  the player marks the place. Choosing "Right form" returns to the whole body.
-- The mistake row appears only when 3D is on screen.
+- The card is 10:9 when the exercise's 3D files are already on the phone, from the moment the screen opens. Otherwise it
+  opens at today's 3:2 and grows once, when the download finishes. If the player fails it goes back to 3:2.
+- With no 3D version, or no signal and nothing downloaded, the screen is exactly as today: no switch, no mistakes.
+- In the 10:9 card the photos keep their full width, with a plain band above and below.
+
+**3D and photos**
+
+- The card has two pages: 3D, then the moving start and end photos the app has today.
+- A "3D | Photos" switch at the top centre changes page and always works.
+- Swiping left from a 44 pt strip at the card's right edge goes to the photos. Swiping right anywhere on the photos goes
+  back. A swipe counts from 20% of the card's width; a shorter one springs back. A tap on the photos still flips them.
+- 3D shows first. After that the app opens on whichever side was used last, on every exercise.
+- 3D pauses while the photos show.
+- An exercise that has 3D but no photos has no switch and no second page (our call, not in the mockup).
+
+**Turning the body**
+
+- Dragging sideways turns the body, and pinching zooms. **Dragging up or down still scrolls the page**, and turning the
+  body never triggers the system's swipe back. The upstream player takes every drag, so this needs a change in our copy.
 - Tapping a muscle shows only that one (upstream behaviour). Colours are the player's `darkest` theme with the app's
   coral accent.
-- The card carries the app's "AI" badge, like our own AI photos, with its own wording: the body and the movement are
-  computer-made and the form may differ. It stays clear of the pause button.
-- With Reduce Motion on, 3D opens paused and the user presses play.
-- VoiceOver reads the card as one image named after the exercise and the selected form. Play/pause and the mistakes are
-  ordinary labelled buttons.
+
+**Forms**
+
+- "Right form" is selected at first, and is green when selected (`Theme.success` on `Theme.successFill`). A selected
+  mistake is red (`Theme.primaryFill`).
+- Choosing a mistake moves the camera to that part of the body and plays it, and the player marks the place. Choosing
+  "Right form" returns to the whole body. Choosing either while the photos show goes back to 3D.
+
+**Labels and accessibility**
+
+- The 3D page carries the app's "AI" badge at the bottom left, with its own wording: the body and the movement are
+  computer-made and the form may differ. Play/pause is at the bottom right. The photos keep their own badge and credit.
+- With Reduce Motion on, 3D opens paused and the user presses play, and pages change without sliding.
+- VoiceOver reads the card as one image named after the exercise and the selected form. Play/pause, the switch and the
+  forms are ordinary labelled buttons.
 - Low Power Mode opens it paused too. Playback stops when the screen is covered or the app leaves the foreground.
 
 ## Constraints
@@ -112,13 +141,14 @@ SHA-256. The script reads each clip's header to find its body and equipment.
 
 ### Player
 
-- The five upstream Swift source files are copied into a local package under `ios/Packages/`, with the MIT licence and a
-  note of the commit and our changes. Not a remote package: that would clone the whole repository (over 200 MB) and
-  break our builds if it disappeared.
+- Four of the five upstream Swift source files are copied into a local package under `ios/Packages/`, with the MIT licence
+  and a note of the commit and our changes. The fifth is their SwiftUI wrapper, which we replace.
+  Not a remote package: that would clone the whole repository (over 200 MB) and break our builds if it disappeared.
 - The app uses `ExercisePlayerView` through its own SwiftUI wrapper, because the upstream wrapper doesn't expose the
   ready and error callbacks the photo fallback needs.
 - The upstream `Exercise` type clashes with ours. Only the wrapper file imports the package.
-- Changes to the copied files stay small: the sideways-only drag, and whatever Swift 6 needs.
+- Changes to the copied files stay small: a drag that starts only sideways and wins over the system's swipe back,
+  and whatever Swift 6 needs.
 
 ### Download and storage
 
@@ -135,7 +165,8 @@ SHA-256. The script reads each clip's header to find its body and equipment.
 ### Fetching ahead
 
 - Covers matched exercises in the plan for today and the next six days, including changes made to single dates.
-- Runs in the background at launch and after the plan changes, one exercise at a time, nearest day first.
+- Runs in the background at launch, when the app opens on a new day, and after the plan changes,
+  one exercise at a time, nearest day first.
 - Only on an unmetered connection, never in Low Data Mode or Low Power Mode. Opening an exercise downloads it on any
   connection.
 - Failures are silent and retried at the next launch.
@@ -155,9 +186,9 @@ SHA-256. The script reads each clip's header to find its body and equipment.
 - Store: hash mismatch, partial download, offline, eviction that keeps shared files, change of commit.
 - Fetch-ahead: which exercises are chosen, and that it stays off on metered or Low Data connections.
 - UI tests use no network. Under `-uiTesting` there is no 3D by default, so the current photo tests keep passing; a
-  launch flag supplies a stand-in player to test the mistake row, pause and fallback.
-- On a real iPhone, checked by hand: smooth playback, page scrolling over the player, and airplane mode after a
-  fetch-ahead.
+  launch flag supplies a stand-in player to test the switch, swipes, mistake row, pause and fallback.
+- On a real iPhone, checked by hand: smooth playback, page scrolling over the player, the swipe from the right edge, the
+  system's swipe back, and airplane mode after a fetch-ahead.
 
 ## Risks
 
@@ -171,5 +202,5 @@ SHA-256. The script reads each clip's header to find its body and equipment.
 
 ## Left to the builder
 
-Type and file names, the manifest's exact shape, the look of the pause button and mistake row within the existing design
-system, download concurrency within one exercise, and how the work is split into steps.
+Type and file names, the manifest's exact shape, download concurrency within one exercise, and how the work is split
+into steps.
