@@ -1,0 +1,21 @@
+# Upstream
+
+The 3D exercise player is copied from [TalktoFit 3D exercises](https://github.com/cihataykas/talktofit-3d-exercises),
+version 2.0.2, commit `bb23e63eb1ffb52d192842584e12abadb783ffe4`, folder `swift/Sources/ExercisePlayer`.
+MIT licence, in [LICENSE](LICENSE).
+
+It is a copy and not a remote package: a remote one would clone the whole repository (over 200 MB) and our builds
+would break if it disappeared.
+
+## Copied
+
+`ExerciseLibrary.swift`, `ExerciseMesh.swift`, `ExercisePlayerView.swift`, `Studio.swift`.
+
+## Left out
+
+`ExercisePlayer.swift`, upstream's SwiftUI wrapper. Its type has the module's name, and it doesn't pass on the ready
+and error callbacks, so the app wraps `ExercisePlayerView` itself.
+
+## Our changes
+
+None to the Swift sources. `Package.swift` is ours.
