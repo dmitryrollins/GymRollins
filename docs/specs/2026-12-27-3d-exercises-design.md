@@ -1,6 +1,6 @@
 # 3D exercises: design
 
-Status: draft, waiting for the owner's approval. Date: 2026-12-27.
+Status: approved by the owner on 2026-12-27, including the library's origin (see Risks) and the fork. Date: 2026-12-27.
 
 Source: [cihataykas/talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises), version 2.0.2,
 commit `bb23e63eb1ffb52d192842584e12abadb783ffe4`, MIT.
@@ -163,8 +163,8 @@ SHA-256. The script reads each clip's header to find its body and equipment.
 
 - **Origin.** Upstream took version 1 down and rebuilt it as version 2, days before this was written. Its provenance
   page says this was "not a strict clean room". The bodies were generated with Tripo on a paid plan.
-- **Young project.** We pin a commit and copy the player source. Before release, a full copy of the pinned repository
-  exists as a GitHub fork on the owner's account (proposed, needs the owner's approval). jsDelivr can serve the fork,
+- **Young project.** We pin a commit and copy the player source. A full copy of the pinned repository is kept as a
+  GitHub fork, `dmitryrollins/talktofit-3d-exercises` (made and checked 2026-12-27). jsDelivr serves the fork too,
   so if upstream disappears an app update with the fork's address restores downloads. Until then, installed versions
   keep what they have downloaded and show photos for the rest.
 - **Form accuracy.** Movements are calculated, not recorded. A match that looks wrong is vetoed.
