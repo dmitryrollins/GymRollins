@@ -193,11 +193,25 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
     return true
   }
 
-  // A drag beginning on the model belongs to the orbit gesture. Drags
-  // outside the scene still scroll the exercise detail normally.
+  /// A drag turns the body only when it starts more sideways than up or down, so the page still scrolls.
+  public static func startsTurn(velocity: CGPoint) -> Bool { abs(velocity.x) > abs(velocity.y) }
+
+  /// A turn wins over scrolling and the system's swipe back. The swipe from the screen's edge keeps priority.
+  public static func turnBeats(_ other: UIGestureRecognizer) -> Bool {
+    other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
+  }
+
+  // UIKit also asks a view about the recognizers above it, such as the page's scrolling: judge only our own drag.
+  public override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    guard gestureRecognizer.view === self, let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+      return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+    return Self.startsTurn(velocity: pan.velocity(in: self))
+  }
+
   public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                          shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-    other.view is UIScrollView
+    gestureRecognizer is UIPanGestureRecognizer && Self.turnBeats(other)
   }
 
   // A single transparent plane gives the equipment and feet contact shadows

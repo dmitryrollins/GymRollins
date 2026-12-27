@@ -18,4 +18,9 @@ and error callbacks, so the app wraps `ExercisePlayerView` itself.
 
 ## Our changes
 
-None to the Swift sources. `Package.swift` is ours.
+`Package.swift` is ours. In `ExercisePlayerView.swift`, so the body can sit in a page that scrolls:
+
+- A drag turns the body only when it starts sideways (`startsTurn`, `gestureRecognizerShouldBegin`); up and down
+  still scrolls the page. Upstream takes every drag.
+- That drag wins over any other pan, including the system's swipe back, but not the swipe from the screen's edge
+  (`turnBeats`, `gestureRecognizer(_:shouldBeRequiredToFailBy:)`). Upstream wins over scroll views only.

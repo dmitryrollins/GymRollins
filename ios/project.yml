@@ -26,6 +26,8 @@ packages:
   GymSync: { path: Packages/GymSync }
   GymHealth: { path: Packages/GymHealth }
   GymWatchLink: { path: Packages/GymWatchLink }
+  # A copy of an upstream 3D player (Packages/ExercisePlayer/UPSTREAM.md).
+  ExercisePlayer: { path: Packages/ExercisePlayer }
 targets:
   GymRollins:
     type: application
@@ -46,6 +48,7 @@ targets:
       - package: GymSync
       - package: GymHealth
       - package: GymWatchLink
+      - package: ExercisePlayer
       - target: GymRollinsWidgets
     entitlements:
       path: GymRollins/GymRollins.entitlements
