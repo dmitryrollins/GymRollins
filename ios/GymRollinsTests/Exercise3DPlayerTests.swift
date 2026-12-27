@@ -79,20 +79,9 @@ import UIKit
         defer { try? FileManager.default.removeItem(at: folder) }
         try await LiveFiles.download(entry.id, to: folder)
 
-        let outcome = Outcome()
-        let player = Exercise3DPlayer(entry: entry, folder: folder, playing: true, mistakeId: nil,
-                                      onReady: { outcome.ready = true }, onError: { outcome.failed = true })
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 393, height: 354)
-        window.rootViewController = UIHostingController(rootView: player.ignoresSafeArea())
-        window.isHidden = false
-        defer { window.isHidden = true }
-
-        let deadline = ContinuousClock.now + .seconds(20)
-        while !outcome.ready, !outcome.failed, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
-        }
+        let (window, outcome) = try show(entry, from: folder)
+        defer { close(window) }
+        try await outcome.settle(within: .seconds(20))
         #expect(!outcome.failed)
         try #require(outcome.ready, "the player wasn't ready within 20 s")
         try await Task.sleep(for: .seconds(1))
@@ -109,12 +98,111 @@ import UIKit
         // Coral on a shaded body is pale, and the bar hides some of the chest. Grey and white can't pass.
         #expect(pixels.share { r, g, b in r > 110 && r * 10 > g * 13 && r * 10 > b * 13 } > 0.001, "no coral muscle")
     }
+
+    /// Every exercise the app offers in 3D, through the app's own store, one at a time: the store may evict the ones
+    /// before it. Downloads all files, so run it with `TEST_RUNNER_LIVE_3D=1`; `TEST_RUNNER_LIVE_3D_ONLY=0025,0043`
+    /// limits it to those. The attached report has each exercise's size and times.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_3D"] == "1"))
+    func everyBundledExerciseLoadsInThePlayer() async throws {
+        let manifest = try #require(Exercise3DManifest.bundled())
+        let only = ProcessInfo.processInfo.environment["LIVE_3D_ONLY"]?.split(separator: ",").map(String.init)
+        let ids = only ?? manifest.exercises.keys.sorted()
+        let root = FileManager.default.temporaryDirectory.appending(path: "live-3d-all-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let store = Exercise3DStore(manifest: manifest, session: session, root: root)
+
+        var report: [String] = []
+        var failures: [String] = []
+        for id in ids {
+            let clock = ContinuousClock()
+            let start = clock.now
+            var stage = "download"
+            do {
+                // Thrown instead of `#require`d, which would also report each one apart from the list.
+                guard let entry = store.entry(for: id) else { throw LoadFailure(what: "not in the manifest") }
+                let folder = try await prepare(id, with: store)
+                let downloaded = clock.now
+                stage = "player"
+                let (window, outcome) = try show(entry, from: folder)
+                try await outcome.settle(within: .seconds(20))
+                let ready = clock.now - downloaded
+                weak let drawing = window.firstSubview(of: ARView.self)
+                let wasDrawing = drawing != nil
+                close(window)
+                if outcome.failed { throw LoadFailure(what: "the player reported an error") }
+                if !outcome.ready { throw LoadFailure(what: "not ready within 20 s") }
+                if !wasDrawing { throw LoadFailure(what: "ready without a 3D view") }
+                // RealityKit crashes at about the 65th player alive at once, so one that is gone has to be let go.
+                stage = "release"
+                let deadline = clock.now + .seconds(5)
+                while drawing != nil, clock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
+                if drawing != nil { throw LoadFailure(what: "the player stayed in memory") }
+                let bytes = (manifest.exercises[id]?.files ?? []).compactMap { manifest.files[$0]?.size }.reduce(0, +)
+                report.append("\(id) \(entry.id) bytes=\(bytes) download=\(downloaded - start) ready=\(ready)")
+            } catch {
+                failures.append("\(id) \(stage): \(error)")
+            }
+        }
+        report.append("loaded=\(ids.count - failures.count)/\(ids.count) onDisk=\(await store.usedBytes())")
+        Attachment.record((report + failures).joined(separator: "\n"), named: "exercise3d-all.txt")
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+    }
+
+    /// A lost connection or a busy server gets two more tries. A file with the wrong content doesn't: it is a finding.
+    private func prepare(_ id: String, with store: Exercise3DStore) async throws -> URL {
+        for _ in 0..<2 {
+            do { return try await store.prepare(id, network: .any) } catch let error where Self.isPassing(error) {
+                try await Task.sleep(for: .seconds(2))
+            }
+        }
+        return try await store.prepare(id, network: .any)
+    }
+
+    private static func isPassing(_ error: any Error) -> Bool {
+        if case Exercise3DError.badResponse = error { return true }
+        return error is URLError
+    }
+
+    /// The player in a window of its own, as the exercise card shows it.
+    private func show(_ entry: Exercise3DEntry, from folder: URL) throws -> (window: UIWindow, outcome: Outcome) {
+        let outcome = Outcome()
+        let player = Exercise3DPlayer(entry: entry, folder: folder, playing: true, mistakeId: nil,
+                                      onReady: { outcome.ready = true }, onError: { outcome.failed = true })
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 393, height: 354)
+        window.rootViewController = UIHostingController(rootView: player.ignoresSafeArea())
+        window.isHidden = false
+        return (window, outcome)
+    }
+
+    /// Takes the player out of its window, as leaving the exercise screen does. Hiding the window alone would leave
+    /// its clock running, and the clock keeps the player alive.
+    private func close(_ window: UIWindow) {
+        window.rootViewController = nil
+        window.isHidden = true
+    }
+}
+
+private struct LoadFailure: Error, CustomStringConvertible {
+    let what: String
+    var description: String { what }
 }
 
 @MainActor
 private final class Outcome {
     var ready = false
     var failed = false
+
+    /// Returns once the player is ready or has failed, or when the time is up.
+    func settle(within limit: Duration) async throws {
+        let deadline = ContinuousClock.now + limit
+        while !ready, !failed, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
 }
 
 /// The files one exercise needs, from the pinned commit, in the layout the player reads.

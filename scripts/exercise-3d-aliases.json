@@ -33,5 +33,8 @@
   "3666": { "clip": "incline-treadmill-walk", "why": "walking on a raised treadmill; words in the other order" },
   "3888": { "clip": "single-arm-dumbbell-snatch", "why": "one dumbbell from the floor to overhead in one move, one arm" },
   "0151": { "clip": null, "why": "our name says bench press, our instructions say standing with the back to the machine; the clip of that name lies on a bench, and the standing clip has no bench" },
-  "1004": { "clip": null, "why": "ours has a band above the knees; the clip stands on a long band held at the shoulders" }
+  "1004": { "clip": null, "why": "ours has a band above the knees; the clip stands on a long band held at the shoulders" },
+  "0492": { "clip": null, "why": "ours jumps off the edge after the push-up and lands on the feet; in the clip only the hands hop and the feet stay on the floor" },
+  "0550": { "clip": null, "why": "ours is one kettlebell held in both hands; the clip uses two, one in each hand" },
+  "3145": { "clip": null, "why": "ours is a full push-up that ends with spreading the shoulder blades; the clip has only the shoulder blade part, with straight arms" }
 }

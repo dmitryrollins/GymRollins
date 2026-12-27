@@ -1,8 +1,9 @@
 import XCTest
 
 /// The real 3D files and player inside the exercise screen, whose gestures depend on UIKit's own scrolling and swipe
-/// back. Needs the network (about 3 MB the first time), so it runs only with `TEST_RUNNER_LIVE_3D=1`. Colours and
-/// movement can't be asserted here: look at the attached screenshots.
+/// back. Needs the network, so it runs only with `TEST_RUNNER_LIVE_3D=1`: about 3 MB for the bench press the first time,
+/// and the app also fetches the planned week's other 3D exercises. Colours and movement can't be asserted here: look at
+/// the attached screenshots.
 @MainActor
 final class Exercise3DLiveUITests: XCTestCase {
     override func setUpWithError() throws {
