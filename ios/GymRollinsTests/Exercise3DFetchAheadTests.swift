@@ -9,10 +9,11 @@ import Testing
 @Suite struct Exercise3DFetchAheadTests {
     // MARK: What is planned
 
-    private func makeEnv() throws -> AppEnvironment {
+    private func makeEnv(_ source: (any Exercise3DSource)? = nil) throws -> AppEnvironment {
         let defaults = try #require(UserDefaults(suiteName: "Exercise3DFetchAheadTests.\(UUID())"))
         return try AppEnvironment(options: LaunchOptions(arguments: ["-uiTesting", "-fixedNow", "2026-09-26T09:00:00Z"]),
-                                  defaults: defaults)
+                                  defaults: defaults,
+                                  exercise3D: source.map { Exercise3DService(source: $0, player: .standIn) })
     }
 
     private func date(_ offset: Int, _ env: AppEnvironment) -> Date { TodayDay(offset: offset).date(now: env.now()) }
@@ -78,6 +79,7 @@ import Testing
     private enum Event: Equatable {
         case keep(Set<String>)
         case prepare(String, Exercise3DNetwork)
+        case removeAll
     }
 
     /// Has a 3D version of every exercise except "none". Like the store, a held download ends before its cancelled
@@ -87,11 +89,14 @@ import Testing
         private(set) var mostAtOnce = 0
         private var atOnce = 0
         private let failures: [String: any Error]
+        private let ignoresCancellation: Bool
         private var held: Set<String>
         private var waiting: [CheckedContinuation<Void, Never>] = []
 
-        init(failures: [String: any Error] = [:], holding held: Set<String> = []) {
+        init(failures: [String: any Error] = [:], holding held: Set<String> = [],
+             ignoringCancellation: Bool = false) {
             self.failures = failures
+            self.ignoresCancellation = ignoringCancellation
             self.held = held
         }
 
@@ -118,14 +123,14 @@ import Testing
             mostAtOnce = max(mostAtOnce, atOnce)
             defer { atOnce -= 1 }
             if held.contains(exerciseId) { await withCheckedContinuation { waiting.append($0) } }
-            try Task.checkCancellation()
+            if !ignoresCancellation { try Task.checkCancellation() }
             if let failure = failures[exerciseId] { throw failure }
             return URL(filePath: "/3d")
         }
 
         func keep(_ exerciseIds: Set<String>) async { events.append(.keep(exerciseIds)) }
         func usedBytes() async -> Int { 0 }
-        func removeAll() async throws {}
+        func removeAll() async throws { events.append(.removeAll) }
     }
 
     @MainActor private final class Plan {
@@ -227,5 +232,49 @@ import Testing
         await Exercise3DFetchAhead(source: source, planned: { throw CocoaError(.fileReadUnknown) },
                                    lowPower: { false }, pause: .zero).run()
         #expect(await source.events.isEmpty)
+    }
+
+    // MARK: Removing the downloads
+
+    @Test func stoppingDuringThePauseDownloadsNothing() async throws {
+        let source = FakeSource()
+        let ahead = Exercise3DFetchAhead(source: source, planned: { ["a"] }, lowPower: { false }, pause: .seconds(1))
+        let run = Task { await ahead.run() }
+        try await wait("the run pauses") { await source.events == [.keep(["a"])] }
+        ahead.stop()
+        await run.value
+        #expect(await source.prepared.isEmpty)
+    }
+
+    /// The file it was on arrives after all, so only the stop can keep it from going on to the next exercise.
+    @Test func stoppingBetweenTwoExercisesLeavesTheRest() async throws {
+        let source = FakeSource(holding: ["a"], ignoringCancellation: true)
+        let ahead = fetchAhead(source, ["a", "b"])
+        let run = Task { await ahead.run() }
+        try await wait("the run downloads") { await source.prepared == ["a"] }
+        ahead.stop()
+        await source.release()
+        await run.value
+        #expect(await source.prepared == ["a"])
+    }
+
+    @Test func fetchingStartsAgainAfterAStop() async {
+        let source = FakeSource()
+        let ahead = fetchAhead(source, ["a"])
+        ahead.stop() // nothing to stop yet
+        await ahead.run()
+        #expect(await source.prepared == ["a"])
+    }
+
+    /// Settings and "Erase all data" both have to stop the launch's run, or it would put the files straight back.
+    @Test(arguments: [false, true]) func removingTheDownloadsStopsTheRun(erasing: Bool) async throws {
+        let source = FakeSource()
+        let env = try makeEnv(source)
+        let run = Task { await env.exercise3DFetchAhead?.run() }
+        try await wait("the run pauses") { await !source.events.isEmpty }
+        if erasing { try env.eraseAllLocalData() } else { try await env.remove3DDownloads() }
+        await run.value
+        try await wait("the downloads are removed") { await source.events.last == .removeAll }
+        #expect(await source.prepared.isEmpty)
     }
 }

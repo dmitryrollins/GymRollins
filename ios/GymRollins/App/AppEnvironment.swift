@@ -98,11 +98,13 @@ final class AppEnvironment {
     private static let onboardingCompleteKey = "onboardingComplete"
 
     /// `makeSync` replaces the launch's sync backend (tests inject a coordinator over a fake transport); `healthStore`
-    /// replaces the launch's Health store (tests hold a `FakeHealthStore`); `equipmentCatalog` the bundled equipment catalogue.
+    /// replaces the launch's Health store (tests hold a `FakeHealthStore`); `equipmentCatalog` the bundled equipment catalogue;
+    /// `exercise3D` the 3D files and player.
     init(options: LaunchOptions = LaunchOptions(), defaults: UserDefaults = .standard,
          media: ExerciseMediaService? = nil, gymPhotos: GymPhotoStore? = nil,
          gymLocator: (any GymLocator)? = nil, gymPlaces: (any GymPlaceSearch)? = nil,
          equipmentCatalog: GymEquipmentCatalog? = nil, healthStore: (any HealthStore)? = nil,
+         exercise3D: Exercise3DService? = nil,
          makeSync: (@MainActor (SyncStore, @escaping () -> Date) -> SyncCoordinator)? = nil) throws {
         if options.resetStore, let storeURL = options.diskStoreURL {
             Self.removeStoreFiles(at: storeURL)
@@ -179,7 +181,7 @@ final class AppEnvironment {
         self.fakeAgentCalls = nil
         #endif
         self.media = media ?? ExerciseMediaService.make(options: options)
-        self.exercise3D = Exercise3DService.make(options: options)
+        self.exercise3D = exercise3D ?? Exercise3DService.make(options: options)
         let otherNames = ExerciseNamesI18n.bundled()
         self.otherNames = otherNames
         self.bundledLibrary = try ExerciseLibrary.load(from: url, otherNames: otherNames?.searchNames ?? [:],
@@ -284,6 +286,7 @@ final class AppEnvironment {
         LaterDayPlanStore(defaults: defaults).clear()
         removeGymLocalState()
         exerciseRests.clear()
+        erase3DDownloads()
         onboardingComplete = false
         defaults.set(false, forKey: Self.onboardingCompleteKey)
         reloadAll()

@@ -30,8 +30,9 @@ protocol Exercise3DSource: Sendable {
     /// The coming week's exercises, which are never evicted. Also deletes the files of other upstream commits.
     func keep(_ exerciseIds: Set<String>) async
     func usedBytes() async -> Int
-    /// Deletes every download. A `prepare` in progress ends with `CancellationError`, not `URLError`; fetching ahead
-    /// stops on both, so it doesn't download again what was just removed.
+    /// Deletes every download. A `prepare` in progress ends with `CancellationError`; one that starts later downloads
+    /// again. Fetching ahead may be waiting to start its next one, so the app removes through
+    /// `AppEnvironment.remove3DDownloads()`, which stops it first.
     func removeAll() async throws
 }
 

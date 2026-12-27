@@ -145,6 +145,27 @@ final class Exercise3DUITests: XCTestCase {
         XCTAssertEqual(app.alerts.count, 0)
     }
 
+    func testSettingsShowsAndRemovesTheDownloads() {
+        let app = XCUIApplication.launchReady(["-uiTesting3D"])
+        let row = app.openDataSettings(scrollingTo: "settings.3dDownloads")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("3D exercise downloads"), row.label)
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '12 MB'"), evaluatedWith: row)], timeout: 5)
+        XCTAssertTrue(row.isEnabled)
+
+        row.tap()
+        XCTAssertTrue(app.staticTexts["They download again when you open an exercise."].waitForExistence(timeout: 5))
+        app.buttons["Remove downloads"].firstMatch.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'None'"), evaluatedWith: row)], timeout: 5)
+        XCTAssertFalse(row.isEnabled)
+    }
+
+    func testSettingsHasNoDownloadsRowWithout3D() {
+        let app = XCUIApplication.launchReady([])
+        XCTAssertTrue(app.openDataSettings(scrollingTo: "settings.exportCSV").exists)
+        XCTAssertFalse(app.buttons["settings.3dDownloads"].exists)
+    }
+
     func testPlainUITestingHasNo3D() {
         let app = XCUIApplication.launchReady(["-uiTestingPhotos"])
         app.openBenchDetail()
@@ -163,6 +184,15 @@ final class Exercise3DUITests: XCTestCase {
 }
 
 extension XCUIApplication {
+    /// Settings, scrolled until the button is on screen: the form only makes the rows near it.
+    func openDataSettings(scrollingTo id: String) -> XCUIElement {
+        tabBars.buttons["Log"].tap()
+        buttons["log.settings"].tap()
+        let row = buttons[id]
+        for _ in 0..<15 where !(row.exists && row.isHittable) { swipeUp() }
+        return row
+    }
+
     /// From launch to the barbell bench press's detail screen, through Library.
     func openBenchDetail(file: StaticString = #filePath, line: UInt = #line) {
         tabBars.buttons["Library"].tap()

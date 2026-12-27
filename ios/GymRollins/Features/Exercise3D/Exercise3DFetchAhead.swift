@@ -35,6 +35,9 @@ final class Exercise3DFetchAhead {
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
+    /// Ends the run in progress, also during its pause or between two exercises. The next `run` starts as usual.
+    func stop() { current?.cancel() }
+
     /// Before the pause and in Low Power Mode too: until the store knows the week, opening any exercise could evict
     /// one that is planned. Nil when the plan can't be read: an empty week would end the protection of everything.
     private func keepWeek() async -> [String]? {
@@ -55,7 +58,7 @@ final class Exercise3DFetchAhead {
             do {
                 try await source.prepare(id, network: .unmeteredOnly)
             } catch is CancellationError {
-                return // replaced, or the downloads were just removed: fetching on would undo that
+                return // replaced or stopped, or the downloads were just removed: fetching on would undo that
             } catch is URLError {
                 return // no Wi-Fi, so the others would fail too
             } catch {

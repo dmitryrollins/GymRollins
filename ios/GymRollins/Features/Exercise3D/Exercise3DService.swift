@@ -29,12 +29,13 @@ struct Exercise3DService: Sendable {
 
 #if DEBUG
 /// UI tests (`-uiTesting3D`, `-uiTesting3DFails`): the barbell bench press has a 3D version that is already on the
-/// phone. There are no files, because the stand-in players read none.
-struct Stub3DSource: Exercise3DSource {
+/// phone. There are no files, because the stand-in players read none; Settings sees 12 MB until they are removed.
+actor Stub3DSource: Exercise3DSource {
     static let exerciseId = "0025"
     private static let folder = FileManager.default.temporaryDirectory
+    private var bytes = 12_000_000
 
-    func entry(for exerciseId: String) -> Exercise3DEntry? {
+    nonisolated func entry(for exerciseId: String) -> Exercise3DEntry? {
         guard exerciseId == Self.exerciseId else { return nil }
         return Exercise3DEntry(id: "barbell-bench-press", name: "Barbell Bench Press", frames: 108, fps: 30,
                                muscles: [.init(name: "Chest", share: 1)],
@@ -42,7 +43,7 @@ struct Stub3DSource: Exercise3DSource {
                                           .init(id: "path", region: "chest", label: "Bar path drifts")])
     }
 
-    func readyFolder(for exerciseId: String) -> URL? { exerciseId == Self.exerciseId ? Self.folder : nil }
+    nonisolated func readyFolder(for exerciseId: String) -> URL? { exerciseId == Self.exerciseId ? Self.folder : nil }
 
     func prepare(_ exerciseId: String, network: Exercise3DNetwork) async throws -> URL {
         guard let folder = readyFolder(for: exerciseId) else { throw Exercise3DError.unknownExercise }
@@ -50,7 +51,7 @@ struct Stub3DSource: Exercise3DSource {
     }
 
     func keep(_ exerciseIds: Set<String>) async {}
-    func usedBytes() async -> Int { 0 }
-    func removeAll() async throws {}
+    func usedBytes() -> Int { bytes }
+    func removeAll() { bytes = 0 }
 }
 #endif
