@@ -167,7 +167,8 @@ final class Exercise3DUITests: XCTestCase {
         XCTAssertTrue(row.isEnabled)
 
         row.tap()
-        XCTAssertTrue(app.staticTexts["They download again when you open an exercise."].waitForExistence(timeout: 5))
+        let message = "They download again when you open an exercise, and on Wi-Fi for the week ahead."
+        XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
         app.buttons["Remove downloads"].firstMatch.tap()
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'None'"), evaluatedWith: row)], timeout: 5)
         XCTAssertFalse(row.isEnabled)

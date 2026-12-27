@@ -65,7 +65,10 @@ struct ExerciseMediaCard: View {
         .task { await model.load() }
         // Also at the start: the answers may have changed since `init`.
         .onChange(of: media.revision.value, initial: true) {
-            slidePages { model.photosChanged(hasPhotos: Self.hasPhotos(exercise, in: media)) }
+            let hasPhotos = Self.hasPhotos(exercise, in: media)
+            // Most changes are about other exercises, and must not move the pages under a finger.
+            guard hasPhotos != model.hasPhotos else { return }
+            slidePages { model.photosChanged(hasPhotos: hasPhotos) }
         }
     }
 

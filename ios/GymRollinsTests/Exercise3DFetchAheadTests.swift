@@ -91,11 +91,13 @@ import Testing
         private var atOnce = 0
         private let failures: [String: any Error]
         private let ignoresCancellation: Bool
+        private let removalFails: Bool
         private var held: Set<String>
         private var waiting: [CheckedContinuation<Void, Never>] = []
 
         init(failures: [String: any Error] = [:], holding held: Set<String> = [],
-             ignoringCancellation: Bool = false) {
+             ignoringCancellation: Bool = false, removalFails: Bool = false) {
+            self.removalFails = removalFails
             self.failures = failures
             self.ignoresCancellation = ignoringCancellation
             self.held = held
@@ -131,7 +133,10 @@ import Testing
 
         func keep(_ exerciseIds: Set<String>) async { events.append(.keep(exerciseIds)) }
         func usedBytes() async -> Int { 0 }
-        func removeAll() async throws { events.append(.removeAll) }
+        func removeAll() async throws {
+            events.append(.removeAll)
+            if removalFails { throw CocoaError(.fileWriteNoPermission) }
+        }
     }
 
     @MainActor private final class Plan {
@@ -260,6 +265,7 @@ import Testing
         plan.ids = ["b", "a"]
         await ahead.runIfWeekChanged()
         #expect(await source.prepared == ["a", "b", "a"])
+        #expect(ahead.runsEnded == 2)
     }
 
     /// The seed's Sunday is a rest day: Today suggests the workout trained longest ago.
@@ -287,8 +293,10 @@ import Testing
         let run = Task { await ahead.run() }
         try await wait("the run pauses") { await source.events == [.keep(["a"])] }
         ahead.stop()
+        #expect(ahead.runsEnded == 0)
         await run.value
         #expect(await source.prepared.isEmpty)
+        #expect(ahead.runsEnded == 1, "Settings counts the space again")
     }
 
     /// The file it was on arrives after all, so only the stop can keep it from going on to the next exercise.
@@ -321,5 +329,40 @@ import Testing
         await run.value
         try await wait("the downloads are removed") { await source.events.last == .removeAll }
         #expect(await source.prepared.isEmpty)
+    }
+
+    /// Files that can't be removed hold nothing personal, so they never fail the deletion.
+    @Test(arguments: [false, true]) func deletingTheAccountRemovesTheDownloads(removalFails: Bool) async throws {
+        let source = FakeSource(removalFails: removalFails)
+        let env = try makeEnv(source)
+        var removedTooSoon = false
+        env.sync.deleteOnServer = { _ in removedTooSoon = await source.events.contains(.removeAll) }
+        let run = Task { await env.exercise3DFetchAhead?.run() }
+        try await wait("the run pauses") { await !source.events.isEmpty }
+        try await env.sync.deleteAccount()
+        await run.value
+        try await wait("the downloads are removed") { await source.events.last == .removeAll }
+        #expect(!removedTooSoon)
+        #expect(await source.prepared.isEmpty)
+    }
+
+    @Test func aRefusedAccountDeletionKeepsTheDownloads() async throws {
+        let source = FakeSource()
+        let env = try makeEnv(source)
+        env.sync.deleteOnServer = { _ in throw URLError(.badServerResponse) }
+        let run = Task { await env.exercise3DFetchAhead?.run() }
+        try await wait("the run pauses") { await !source.events.isEmpty }
+        await #expect(throws: URLError.self) { try await env.sync.deleteAccount() }
+        await run.value
+        #expect(await !source.prepared.isEmpty, "the fetching went on")
+        #expect(await !source.events.contains(.removeAll))
+    }
+
+    @Test func signingOutKeepsTheDownloads() async throws {
+        let source = FakeSource()
+        let env = try makeEnv(source)
+        try await env.sync.signOutAndRemoveLocalData()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await source.events.isEmpty)
     }
 }

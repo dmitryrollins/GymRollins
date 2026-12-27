@@ -33,8 +33,8 @@ extension AppEnvironment {
         try await exercise3D.source?.removeAll()
     }
 
-    /// `remove3DDownloads` for "Erase all data", which doesn't wait for it and must not fail over files that hold
-    /// nothing personal.
+    /// `remove3DDownloads` for "Erase all data" and a deleted account, which don't wait for it and must not fail over
+    /// files that hold nothing personal.
     func erase3DDownloads() {
         Task {
             do { try await remove3DDownloads() }

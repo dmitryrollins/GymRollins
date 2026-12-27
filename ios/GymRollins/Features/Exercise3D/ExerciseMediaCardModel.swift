@@ -24,7 +24,7 @@ final class ExerciseMediaCardModel {
     let entry: Exercise3DEntry?
     private(set) var phase: Phase = .photo
     private(set) var side: Side = .three
-    private var hasPhotos: Bool
+    private(set) var hasPhotos: Bool
     /// Nil is the right form.
     private(set) var mistakeId: String?
     /// The play/pause button's state; `isPlaying` also asks whether the movement can be seen.

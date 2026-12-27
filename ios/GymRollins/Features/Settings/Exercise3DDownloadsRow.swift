@@ -3,12 +3,19 @@ import SwiftUI
 /// How much space the downloaded 3D exercises take, and removing them on a tap. Shown only when the app has 3D.
 struct Exercise3DDownloadsRow: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.scenePhase) private var scenePhase
     let source: any Exercise3DSource
     /// Nil until it has been counted.
     @State private var usedBytes: Int?
     @State private var confirming = false
     @State private var working = false
     @State private var failed = false
+
+    /// When to count again: the week's downloads ended, or the app came back.
+    private struct CountKey: Equatable {
+        let runsEnded: Int?
+        let isActive: Bool
+    }
 
     static func sizeText(_ bytes: Int) -> String {
         bytes == 0 ? "None" : bytes.formatted(.byteCount(style: .file))
@@ -24,9 +31,11 @@ struct Exercise3DDownloadsRow: View {
         }
         .disabled(working || (usedBytes ?? 0) == 0)
         .accessibilityIdentifier("settings.3dDownloads")
-        .task { usedBytes = await source.usedBytes() }
-        .confirmationDialog("They download again when you open an exercise.", isPresented: $confirming,
-                            titleVisibility: .visible) {
+        .task(id: CountKey(runsEnded: env.exercise3DFetchAhead?.runsEnded, isActive: scenePhase == .active)) {
+            usedBytes = await source.usedBytes()
+        }
+        .confirmationDialog("They download again when you open an exercise, and on Wi-Fi for the week ahead.",
+                            isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove downloads", role: .destructive, action: remove)
                 .accessibilityIdentifier("settings.3dDownloads.remove")
         }

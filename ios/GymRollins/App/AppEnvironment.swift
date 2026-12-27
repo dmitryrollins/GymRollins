@@ -223,6 +223,7 @@ final class AppEnvironment {
         sync.onGymDataErased = { [weak self] in
             self?.removeGymLocalState()
             self?.exerciseRests.clear() // this phone's own, like its gyms: kept on sign-out, erased with the account
+            self?.erase3DDownloads() // likewise
         }
         sync.gymPhotoFiles = self.gymPhotos
         wireHealth()

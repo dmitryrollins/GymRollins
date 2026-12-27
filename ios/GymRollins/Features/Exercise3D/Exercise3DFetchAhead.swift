@@ -1,16 +1,20 @@
 import Foundation
+import Observation
 
 /// Downloads the coming week's 3D exercises while the phone is on Wi-Fi, so they play in a gym without signal. Nothing
 /// on screen waits for it and nothing reports a failure: the next run tries again.
 @MainActor
+@Observable
 final class Exercise3DFetchAhead {
     private let source: any Exercise3DSource
     private let planned: () throws -> [String]
     private let lowPower: () -> Bool
     private let pause: Duration
-    private var current: Task<Void, Never>?
+    @ObservationIgnored private var current: Task<Void, Never>?
+    /// Goes up when a run ends, however it ends, so Settings knows to count the space again.
+    private(set) var runsEnded = 0
     /// What the latest run was for.
-    private var lastWeek: [String]?
+    @ObservationIgnored private var lastWeek: [String]?
 
     /// `planned` is the week's exercises, nearest day first; a run that can't read them does nothing. `pause` is how
     /// long the downloads wait: the launch goes first, and a burst of plan edits ends in one run.
@@ -32,6 +36,7 @@ final class Exercise3DFetchAhead {
             // so a burst of edits never ends in two runs downloading at once.
             await previous?.value
             if let ids { await download(ids) }
+            runsEnded += 1
         }
         current = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
