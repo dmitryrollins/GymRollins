@@ -1,0 +1,8 @@
+{
+  "$comment": "Curated 3D matches, keyed by library id. clip is an upstream catalog id, or null to veto. Never across grip, angle, stance or one-arm variants.",
+  "0043": { "clip": "barbell-squat", "why": "our full squat is the standard barbell back squat; upstream leaves out \"full\"" },
+  "0198": { "clip": "lat-pulldown", "why": "seated cable pulldown with an overhand grip slightly wider than the shoulders; upstream's name states no equipment" },
+  "0151": { "clip": null, "why": "ours is pressed standing, facing away from the machine; the clip lies on a bench between two columns" },
+  "0860": { "clip": null, "why": "same name, different exercise: ours extends the arm for the triceps, the clip kicks a leg back for the glutes" },
+  "1004": { "clip": null, "why": "ours has a band above the knees; the clip stands on a long band held at the shoulders" }
+}

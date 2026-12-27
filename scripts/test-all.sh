@@ -36,6 +36,9 @@ node --test "$ROOT/web/share/share.test.mjs"
 echo "==> Exercise photo matcher (node test)"
 node --test "$ROOT/scripts/map-exercise-photos.test.mjs"
 
+echo "==> 3D exercise matcher (node test)"
+node --test "$ROOT/scripts/map-3d-exercises.test.mjs"
+
 echo "==> wger photos + other-language names mapper (node test)"
 node --test "$ROOT/scripts/map-wger.test.mjs"
 

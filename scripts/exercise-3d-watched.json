@@ -1,0 +1,8 @@
+{
+  "commit": "bb23e63eb1ffb52d192842584e12abadb783ffe4",
+  "matches": {
+    "0025": { "clip": "barbell-bench-press", "verdict": "ok", "note": "" },
+    "0043": { "clip": "barbell-squat", "verdict": "ok", "note": "" },
+    "0198": { "clip": "lat-pulldown", "verdict": "ok", "note": "" }
+  }
+}
