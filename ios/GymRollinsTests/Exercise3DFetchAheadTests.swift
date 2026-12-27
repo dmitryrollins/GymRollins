@@ -1,0 +1,186 @@
+import Foundation
+import GymCore
+import Testing
+@testable import GymRollins
+
+/// Fetching the coming week's 3D exercises: which ones, in what order, and when it stops. The seed's Saturday 26 Sep
+/// trains Push + Arms, as does Monday; Wednesday is Pull and Friday Upper.
+@MainActor
+@Suite struct Exercise3DFetchAheadTests {
+    // MARK: What is planned
+
+    private func makeEnv() throws -> AppEnvironment {
+        let defaults = try #require(UserDefaults(suiteName: "Exercise3DFetchAheadTests.\(UUID())"))
+        return try AppEnvironment(options: LaunchOptions(arguments: ["-uiTesting", "-fixedNow", "2026-09-26T09:00:00Z"]),
+                                  defaults: defaults)
+    }
+
+    private func date(_ offset: Int, _ env: AppEnvironment) -> Date { TodayDay(offset: offset).date(now: env.now()) }
+
+    private func add(_ exerciseId: String, onDay offset: Int, _ env: AppEnvironment) throws {
+        let day = try env.laterDay(on: date(offset, env))
+        env.laterDaySaver(on: date(offset, env), scheduled: day.scheduled?.id)
+            .save(day.plan.adding([RoutineExercise(exerciseId: exerciseId, sets: 3, reps: 10)]))
+    }
+
+    @Test func theWeekIsNearestDayFirstWithoutDuplicates() throws {
+        let env = try makeEnv()
+        try add("0043", onDay: 2, env)
+        let push = ["0025", "0314", "0319", "0155", "0194", "0313", "0070"]
+        let pull = ["0198", "0861", "0541", "0203", "0603", "0201"]
+        let upper = ["0405", "0334", "0215", "0030", "0251"]
+        #expect(env.plannedExerciseIds() == push + ["0043"] + pull + upper)
+        #expect(env.plannedExerciseIds(days: 1) == push)
+    }
+
+    @Test func theWeekEndsAfterTheSixthLaterDay() throws {
+        let env = try makeEnv()
+        try add("0739", onDay: 6, env)
+        try add("0043", onDay: 7, env)
+        #expect(env.plannedExerciseIds().contains("0739"))
+        #expect(!env.plannedExerciseIds().contains("0043"))
+    }
+
+    @Test func readingTheWeekTakesNothing() throws {
+        let env = try makeEnv()
+        let pull = try #require(try env.routines.all().first { $0.name.hasPrefix("Pull") })
+        let monday = TodayPlan.dayKey(date(2, env))
+        PlannedSwitchStore(defaults: env.defaults).set(pull.id, on: monday)
+        try add("0043", onDay: 4, env)
+        let revision = env.laterDayRevision
+        #expect(env.plannedExerciseIds().contains("0043"))
+        #expect(PlannedSwitchStore(defaults: env.defaults).all()[monday] == pull.id)
+        #expect(LaterDayPlanStore(defaults: env.defaults).days() == [TodayPlan.dayKey(date(4, env))])
+        #expect(env.laterDayRevision == revision, "reading must not start another run")
+    }
+
+    @Test func aPlainUITestLaunchFetchesNothing() throws {
+        #expect(try makeEnv().exercise3DFetchAhead == nil)
+    }
+
+    // MARK: Fetching
+
+    private enum Event: Equatable {
+        case keep(Set<String>)
+        case prepare(String, Exercise3DNetwork)
+    }
+
+    /// Has a 3D version of every exercise except "none". Like the store, a held download ends before its cancelled
+    /// caller does.
+    private actor FakeSource: Exercise3DSource {
+        private(set) var events: [Event] = []
+        private(set) var mostAtOnce = 0
+        private var atOnce = 0
+        private let failures: [String: any Error]
+        private var held: Set<String>
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        init(failures: [String: any Error] = [:], holding held: Set<String> = []) {
+            self.failures = failures
+            self.held = held
+        }
+
+        var prepared: [String] {
+            events.compactMap { if case .prepare(let id, _) = $0 { id } else { nil } }
+        }
+
+        func release() {
+            held = []
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+
+        nonisolated func entry(for exerciseId: String) -> Exercise3DEntry? {
+            guard exerciseId != "none" else { return nil }
+            return Exercise3DEntry(id: exerciseId, name: exerciseId, frames: 1, fps: 30, muscles: [], mistakes: [])
+        }
+
+        nonisolated func readyFolder(for exerciseId: String) -> URL? { nil }
+
+        func prepare(_ exerciseId: String, network: Exercise3DNetwork) async throws -> URL {
+            events.append(.prepare(exerciseId, network))
+            atOnce += 1
+            mostAtOnce = max(mostAtOnce, atOnce)
+            defer { atOnce -= 1 }
+            if held.contains(exerciseId) { await withCheckedContinuation { waiting.append($0) } }
+            try Task.checkCancellation()
+            if let failure = failures[exerciseId] { throw failure }
+            return URL(filePath: "/3d")
+        }
+
+        func keep(_ exerciseIds: Set<String>) async { events.append(.keep(exerciseIds)) }
+        func usedBytes() async -> Int { 0 }
+        func removeAll() async throws {}
+    }
+
+    @MainActor private final class Plan {
+        var ids: [String]
+        init(_ ids: [String]) { self.ids = ids }
+    }
+
+    private func fetchAhead(_ source: FakeSource, _ ids: [String], lowPower: Bool = false) -> Exercise3DFetchAhead {
+        Exercise3DFetchAhead(source: source, planned: { ids }, lowPower: { lowPower }, pause: .zero)
+    }
+
+    private func wait(_ what: Comment, until condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while await !condition() {
+            try #require(ContinuousClock.now < deadline, what)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test func keepsTheWeekThenFetchesInOrderOnWiFiOnly() async {
+        let source = FakeSource()
+        await fetchAhead(source, ["b", "none", "a", "c"]).run()
+        #expect(await source.events == [.keep(["a", "b", "c"]), .prepare("b", .unmeteredOnly),
+                                        .prepare("a", .unmeteredOnly), .prepare("c", .unmeteredOnly)])
+        #expect(await source.mostAtOnce == 1)
+    }
+
+    @Test func oneBadFileDoesNotStopTheRest() async {
+        let source = FakeSource(failures: ["a": Exercise3DError.wrongContent("clips/a.bin")])
+        await fetchAhead(source, ["a", "b"]).run()
+        #expect(await source.prepared == ["a", "b"])
+    }
+
+    /// No Wi-Fi, or the downloads were just removed: the rest would fail too, or undo the removal.
+    @Test(arguments: [URLError(.notConnectedToInternet), CancellationError()] as [any Error])
+    func aLostConnectionOrARemovalStopsIt(_ error: any Error) async {
+        let source = FakeSource(failures: ["b": error])
+        await fetchAhead(source, ["a", "b", "c"]).run()
+        #expect(await source.prepared == ["a", "b"])
+    }
+
+    @Test func lowPowerModeOnlyKeeps() async {
+        let source = FakeSource()
+        await fetchAhead(source, ["a", "b"], lowPower: true).run()
+        #expect(await source.events == [.keep(["a", "b"])])
+    }
+
+    @Test func theWeekIsKeptBeforeThePause() async throws {
+        let source = FakeSource()
+        let ahead = Exercise3DFetchAhead(source: source, planned: { ["a"] }, lowPower: { false }, pause: .seconds(600))
+        let run = Task { await ahead.run() }
+        try await wait("keep doesn't wait") { await source.events == [.keep(["a"])] }
+        run.cancel()
+        await run.value
+        #expect(await source.prepared.isEmpty, "leaving during the pause downloads nothing")
+    }
+
+    @Test func aNewRunReplacesTheOneInProgress() async throws {
+        let source = FakeSource(holding: ["a"])
+        let plan = Plan(["a", "b"])
+        let ahead = Exercise3DFetchAhead(source: source, planned: { plan.ids }, lowPower: { false }, pause: .zero)
+        let first = Task { await ahead.run() }
+        try await wait("the first run downloads") { await source.prepared == ["a"] }
+        plan.ids = ["c", "a"]
+        let second = Task { await ahead.run() }
+        try await wait("the new week is kept at once") { await source.events.contains(.keep(["a", "c"])) }
+        await source.release()
+        await first.value
+        await second.value
+        #expect(await source.prepared == ["a", "c", "a"], "b is no longer planned")
+        #expect(await source.mostAtOnce == 1)
+    }
+}

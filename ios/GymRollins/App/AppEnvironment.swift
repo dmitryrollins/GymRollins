@@ -43,6 +43,8 @@ final class AppEnvironment {
     let media: ExerciseMediaService
     /// 3D exercises: their files and player.
     let exercise3D: Exercise3DService
+    /// Downloads the coming week's 3D exercises; one for the launch, so a new run can replace the one in progress.
+    @ObservationIgnored private(set) lazy var exercise3DFetchAhead = makeExercise3DFetchAhead()
     /// Exercise names in other languages (wger) with their credits; search and import matching use them too.
     let otherNames: ExerciseNamesI18n?
     /// `<API_URL>/mcp`, nil when this build has no API.
@@ -57,6 +59,9 @@ final class AppEnvironment {
     /// Bumps whenever today's plan is changed for today only (switch, add/delete exercises, set edits — anything saved
     /// to or cleared from `TodayPlanStore`), so the Apple Watch is re-sent today's title and Start.
     private(set) var todayPlanRevision = 0
+    /// Bumps whenever a later day is changed for that date only (by the owner or an agent), so its 3D exercises are
+    /// fetched ahead too.
+    private(set) var laterDayRevision = 0
     /// Bumps whenever workouts or weigh-ins are written so Log/Body screens reload.
     private(set) var dataRevision = 0
     /// The insights and resolved outside workouts until their data may have changed (`AppEnvironment+Insights`). Not
@@ -338,6 +343,9 @@ final class AppEnvironment {
 
     /// Today's plan was saved or cleared for today (`todayPlanStore`).
     func todayPlanChanged() { todayPlanRevision += 1 }
+
+    /// A later day's own change was saved or removed.
+    func laterDaysChanged() { laterDayRevision += 1 }
 
     /// Screens that show workouts or weigh-ins reload (without scheduling a sync).
     func bumpDataRevision() { dataRevision += 1 }

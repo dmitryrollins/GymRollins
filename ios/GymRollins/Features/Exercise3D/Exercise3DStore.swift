@@ -30,6 +30,8 @@ protocol Exercise3DSource: Sendable {
     /// The coming week's exercises, which are never evicted. Also deletes the files of other upstream commits.
     func keep(_ exerciseIds: Set<String>) async
     func usedBytes() async -> Int
+    /// Deletes every download. A `prepare` in progress ends with `CancellationError`, not `URLError`; fetching ahead
+    /// stops on both, so it doesn't download again what was just removed.
     func removeAll() async throws
 }
 
@@ -55,8 +57,9 @@ actor Exercise3DStore: Exercise3DSource {
     private let maxBytes: Int
 
     private var kept: Set<String> = []
-    /// How many `prepare` calls are working on each exercise. Their files are never evicted.
-    private var preparing: [String: Int] = [:]
+    /// How many `prepare` calls are working on each exercise. Their files are never evicted. Readable so
+    /// tests can tell when a caller has joined a download.
+    private(set) var preparing: [String: Int] = [:]
     /// By path: most exercises share the body and the skin, and each is downloaded once however many callers wait.
     private var downloads: [String: Download] = [:]
     /// Goes up with every `removeAll`, so work started before one can tell and stop.
@@ -245,8 +248,12 @@ actor Exercise3DStore: Exercise3DSource {
         guard total > maxBytes else { return }
 
         func remove(_ path: String) {
-            guard (try? FileManager.default.removeItem(atPath: diskPath(path))) != nil else { return }
-            total -= sizes.removeValue(forKey: path) ?? 0
+            do {
+                try FileManager.default.removeItem(atPath: diskPath(path))
+                total -= sizes.removeValue(forKey: path) ?? 0
+            } catch {
+                MediaLog.log.error("3D file \(path, privacy: .public) not evicted: \(error.localizedDescription, privacy: .public)")
+            }
         }
         let inUse = kept.union(preparing.keys).compactMap { manifest.exercises[$0] }
         let needed = Set(inUse.flatMap(\.files))

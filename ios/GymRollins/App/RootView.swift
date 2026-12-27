@@ -31,6 +31,18 @@ struct RootView: View {
 
     private func showToday() { tab = .today }
 
+    /// What the coming week's exercises depend on; a new value fetches their 3D versions again.
+    private struct FetchAheadKey: Equatable {
+        let plan, today, laterDays: Int
+        let day: String
+    }
+
+    /// The day is up to date whenever the app becomes active, because `scenePhase` redraws this view.
+    private var fetchAheadKey: FetchAheadKey {
+        FetchAheadKey(plan: env.planRevision, today: env.todayPlanRevision, laterDays: env.laterDayRevision,
+                      day: TodayPlan.dayKey(env.now()))
+    }
+
     private var mainTabs: some View {
         TabView(selection: $tab) {
             Tab("Today", systemImage: "dumbbell", value: .today) { TodayView() }
@@ -45,6 +57,7 @@ struct RootView: View {
             await env.sync.start()
             await env.syncHealth() // after the session is restored: the Health import checks who is signed in
         }
+        .task(id: fetchAheadKey) { await env.exercise3DFetchAhead?.run() }
         .onChange(of: scenePhase) { _, phase in
             env.sync.setActive(phase == .active)
             if phase == .active {

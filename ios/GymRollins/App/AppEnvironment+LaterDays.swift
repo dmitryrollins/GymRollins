@@ -37,7 +37,9 @@ extension AppEnvironment {
 
     /// Where Today's editor keeps changes to the later day `date` falls on.
     func laterDaySaver(on date: Date, scheduled: UUID?) -> LaterDayPlanSaver {
-        LaterDayPlanSaver(day: TodayPlan.dayKey(date), scheduled: scheduled, defaults: defaults)
+        LaterDayPlanSaver(day: TodayPlan.dayKey(date), scheduled: scheduled, defaults: defaults) { [weak self] in
+            self?.laterDaysChanged()
+        }
     }
 
     /// Whether the later day shown as `plan` differs from the week: the owner's change is stored for it, or it shows
@@ -51,6 +53,7 @@ extension AppEnvironment {
     func resetLaterDay(_ day: String) {
         LaterDayPlanStore(defaults: defaults).remove(day: day)
         PlannedSwitchStore(defaults: defaults).remove(day: day)
+        laterDaysChanged()
     }
 
     /// On the day itself: the owner's change for it, taken from `LaterDayPlanStore` and stored as today's plan (unless
@@ -73,16 +76,20 @@ struct LaterDayPlanSaver: TodayPlanSaving {
     /// The workout the week has on that day (nil: a rest day).
     let scheduled: UUID?
     let defaults: UserDefaults
+    /// Called after every save or clear, like `TodayPlanStore.onChange`.
+    let onChange: () -> Void
 
     func save(_ plan: TodayPlan) {
         PlannedSwitchStore(defaults: defaults).remove(day: day)
         let store = LaterDayPlanStore(defaults: defaults)
         let asPlanned = !plan.hasTodayChanges || (scheduled == nil && plan.kind == .empty && plan.exercises.isEmpty)
         if asPlanned { store.remove(day: day) } else { store.save(plan) }
+        onChange()
     }
 
     func clear() {
         PlannedSwitchStore(defaults: defaults).remove(day: day)
         LaterDayPlanStore(defaults: defaults).remove(day: day)
+        onChange()
     }
 }

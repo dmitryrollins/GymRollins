@@ -87,7 +87,7 @@ final class Stub3DURLProtocol: URLProtocol {
 }
 
 /// Downloading, checking and keeping the 3D files, with small made-up ones.
-@Suite(.serialized) struct Exercise3DStoreTests {
+@Suite(.serialized) final class Exercise3DStoreTests {
     /// Every made-up file has this many bytes, so limits read as a number of files.
     private static let fileSize = 1_000
     private static let skin = "skins/male.jpg"
@@ -127,6 +127,9 @@ final class Stub3DURLProtocol: URLProtocol {
     /// A space in the path, as in "Application Support".
     private let root = FileManager.default.temporaryDirectory
         .appending(path: "store 3d \(UUID().uuidString)/Exercise3D", directoryHint: .isDirectory)
+
+    deinit { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+
     private var folder: URL { root.appending(path: Self.commit, directoryHint: .isDirectory) }
 
     private func makeStore(commit: String = commit, maxFiles: Int = 1_000) throws -> Exercise3DStore {
@@ -149,8 +152,15 @@ final class Stub3DURLProtocol: URLProtocol {
                                               ofItemAtPath: file(clip))
     }
 
-    /// Time for a second caller to reach the download it should join.
-    private func letCallersJoin() async throws { try await Task.sleep(for: .milliseconds(100)) }
+    /// Waits until `count` calls are preparing the exercise. The store doesn't pause between counting a call and
+    /// waiting for the first missing file, so by then the call has joined that file's download.
+    private func waitForCallers(_ count: Int, of exerciseId: String, in store: Exercise3DStore) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while await store.preparing[exerciseId] != count {
+            try #require(ContinuousClock.now < deadline, "\(count) callers of \(exerciseId)")
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
 
     // MARK: Downloading
 
@@ -247,7 +257,8 @@ final class Stub3DURLProtocol: URLProtocol {
         async let bench = store.prepare("bench", network: .any)
         async let squat = store.prepare("squat", network: .any)
         try await Stub3DURLProtocol.waitForRequest(Self.skin)
-        try await letCallersJoin()
+        try await waitForCallers(1, of: "bench", in: store)
+        try await waitForCallers(1, of: "squat", in: store)
         Stub3DURLProtocol.release(Self.skin)
         _ = try await (bench, squat)
         #expect(Stub3DURLProtocol.paths.count { $0 == Self.skin } == 1)
@@ -260,7 +271,7 @@ final class Stub3DURLProtocol: URLProtocol {
         let ahead = Task { try await store.prepare("bench", network: .unmeteredOnly) }
         try await Stub3DURLProtocol.waitForRequest(Self.skin)
         let opened = Task { try await store.prepare("bench", network: .any) }
-        try await letCallersJoin()
+        try await waitForCallers(2, of: "bench", in: store)
         #expect(Stub3DURLProtocol.paths == [Self.skin], "the second caller joined")
         Stub3DURLProtocol.release(Self.skin, .offline)
 
@@ -292,7 +303,7 @@ final class Stub3DURLProtocol: URLProtocol {
         let leaving = Task { try await store.prepare("bench", network: .any) }
         try await Stub3DURLProtocol.waitForRequest(Self.skin)
         let staying = Task { try await store.prepare("squat", network: .any) }
-        try await letCallersJoin()
+        try await waitForCallers(1, of: "squat", in: store)
         leaving.cancel()
         Stub3DURLProtocol.release(Self.skin)
         _ = try await staying.value
@@ -393,6 +404,36 @@ final class Stub3DURLProtocol: URLProtocol {
         #expect(Stub3DURLProtocol.paths.count { $0 == Self.bar } == 0)
     }
 
+    /// The week is kept at launch and after every plan change, whatever is being opened at that moment.
+    @Test func keepingTheWeekLeavesAnExerciseThatIsBeingOpened() async throws {
+        Self.serveAll()
+        let store = try makeStore(maxFiles: 1)
+        try await store.prepare("bench", network: .any)
+        Self.serveAll(holding: [Self.squatClip])
+        let opened = Task { try await store.prepare("squat", network: .any) }
+        try await Stub3DURLProtocol.waitForRequest(Self.squatClip)
+        await store.keep([])
+        #expect(!isStored(Self.benchClip))
+        #expect(isStored(Self.skin))
+        #expect(isStored(Self.bar))
+        Stub3DURLProtocol.release(Self.squatClip)
+        #expect(try await opened.value == store.readyFolder(for: "squat"))
+    }
+
+    @Test func keepingTheWeekTakesTheOneJustOpenedLast() async throws {
+        Self.serveAll()
+        let store = try makeStore(maxFiles: 4)
+        await store.keep(["bench", "squat"])
+        try await store.prepare("squat", network: .any)
+        try await store.prepare("bench", network: .any)   // five files, all kept
+        try age(Self.benchClip, days: 2)
+        try age(Self.squatClip, days: 3)
+        try await store.prepare("squat", network: .any)   // opened again
+        await store.keep([])
+        #expect(store.readyFolder(for: "squat") != nil)
+        #expect(store.readyFolder(for: "bench") == nil)
+    }
+
     // MARK: The folder
 
     @Test func aNewCommitDeletesTheOldFolder() async throws {
@@ -430,7 +471,7 @@ final class Stub3DURLProtocol: URLProtocol {
         let first = Task { try await store.prepare("bench", network: network) }
         try await Stub3DURLProtocol.waitForRequest(Self.bench)
         let joined = Task { try await store.prepare("bench", network: .any) }
-        try await letCallersJoin()
+        try await waitForCallers(2, of: "bench", in: store)
         try await store.removeAll()
         Stub3DURLProtocol.release(Self.bench)
         await #expect(throws: CancellationError.self) { try await first.value }
