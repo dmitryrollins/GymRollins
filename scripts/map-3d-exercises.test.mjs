@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import {
-  COMMIT, buildManifest, buildMatches, filesFor, readClipHeader, upstreamEquipment,
+  COMMIT, buildManifest, buildMatches, checkWatched, filesFor, readClipHeader, upstreamEquipment,
 } from './map-3d-exercises.mjs'
 
 const ours = (id, n, eq) => ({ id, n, eq, bp: 'chest' })
@@ -30,6 +30,7 @@ test('upstreamEquipment reads the equipment from the name', () => {
   assert.equal(upstreamEquipment('EZ Bar Preacher Curl'), 'ez')
   assert.equal(upstreamEquipment('Machine Leg Extension'), 'machine')
   assert.equal(upstreamEquipment('Banded Clamshell'), 'band')
+  assert.equal(upstreamEquipment('Lever Lateral Wide Pulldown'), 'machine')
   assert.equal(upstreamEquipment('Lat Pulldown'), null)
   assert.equal(upstreamEquipment('Machine Cable V Bar Push Downs'), null, 'two kinds of equipment: unknown')
 })
@@ -73,6 +74,31 @@ test('buildMatches: an alias wins over the automatic rule and a null alias vetoe
 test('buildMatches: an alias for an unknown id on either side throws', () => {
   assert.throws(() => buildMatches([], [theirs('a', 'A')], { 42: { clip: 'a', why: '' } }), /library/)
   assert.throws(() => buildMatches([ours('1', 'x', 'cable')], [], { 1: { clip: 'nope', why: '' } }), /unknown/)
+})
+
+test('buildMatches: "banded" names a band, but not next to other equipment', () => {
+  const { matches } = buildMatches(
+    [ours('1', 'band clamshell', 'band'), ours('2', 'barbell back squat', 'barbell'), ours('3', 'band back squat', 'band')],
+    [theirs('banded-clamshell', 'Banded Clamshell'), theirs('barbell-banded-back-squat', 'Barbell Banded Back Squat')], {})
+  assert.deepEqual([...matches], [['1', { clip: 'banded-clamshell', how: 'auto' }]])
+})
+
+test('checkWatched accepts verdicts for library exercises, matched or not', () => {
+  const record = (verdict, note) => ({ clip: 'press', verdict, note })
+  checkWatched({ commit: COMMIT, matches: {} }, [])
+  checkWatched({ commit: COMMIT, matches: { 1: record('ok', ''), 2: record('wrong', 'grip'), 3: record('doubtful', 'bench angle') } },
+    [ours('1', 'a', 'cable'), ours('2', 'b', 'cable'), ours('3', 'c', 'cable')])
+})
+
+test('checkWatched refuses an unknown verdict, an unknown exercise and a missing note', () => {
+  const library = [ours('1', 'x', 'cable')]
+  const check = (id, record) => () => checkWatched({ commit: COMMIT, matches: { [id]: { clip: 'press', ...record } } }, library)
+  assert.throws(check('1', { verdict: 'OK', note: '' }), /1: unknown verdict "OK"/)
+  assert.throws(check('1', { note: '' }), /1: unknown verdict/)
+  assert.throws(check('42', { verdict: 'ok', note: '' }), /42: not in the library/)
+  for (const verdict of ['doubtful', 'wrong']) for (const note of [undefined, '', '  ']) {
+    assert.throws(check('1', { verdict, note }), /1: .*needs a note/)
+  }
 })
 
 test('readClipHeader parses the header and refuses a damaged file', () => {

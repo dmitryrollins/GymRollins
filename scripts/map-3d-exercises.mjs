@@ -9,6 +9,7 @@
 // scripts/exercise-3d-watched.json, for the same clip at the same upstream commit.
 //
 // Usage: node scripts/map-3d-exercises.mjs [--data <local copy of upstream's data/>]
+//   --data must be a copy of data/ at COMMIT: its catalogue and hashes go into a manifest that names that commit.
 //   Without --data the needed files are downloaded at COMMIT into a folder under the system temp folder. Writes
 //   ios/GymRollins/Resources/exercise-3d.json and docs/import/exercise-3d-review.md.
 // Tests: node --test scripts/map-3d-exercises.test.mjs
@@ -36,13 +37,17 @@ const OUT_REVIEW = resolve(ROOT, 'docs/import/exercise-3d-review.md')
 /** Upstream has no equipment field, only names. Smith and EZ come first: "Smith Machine" and "EZ Bar" also
  *  contain words that would otherwise mean something else. */
 const NAME_EQUIPMENT = {
-  barbell: 'barbell', dumbbell: 'dumbbell', cable: 'cable', kettlebell: 'kettlebell', band: 'band', banded: 'band',
-  machine: 'machine', lever: 'machine', leverage: 'machine', bodyweight: 'body',
+  barbell: 'barbell', dumbbell: 'dumbbell', cable: 'cable', kettlebell: 'kettlebell', band: 'band',
+  machine: 'machine', leverage: 'machine', bodyweight: 'body',
 }
+
+/** Upstream writes "Banded Clamshell" where we write "band ...". The name rules shared with the photos only know
+ *  "band", so the word is changed here. */
+const plainName = name => name.replace(/\bbanded\b/gi, 'band')
 
 /** Canonical equipment an upstream name states; null when it states none, or two that disagree. */
 export function upstreamEquipment(name) {
-  const tokens = nameTokens(name)
+  const tokens = nameTokens(plainName(name)) // also turns "lever" into "leverage"
   if (tokens.includes('smith')) return 'smith'
   if (tokens.includes('ez')) return 'ez'
   const found = new Set(tokens.map(t => NAME_EQUIPMENT[t]).filter(Boolean))
@@ -66,7 +71,7 @@ export function buildMatches(library, catalog, aliases) {
   for (const e of catalog) {
     // A name without equipment can only stand for a body-weight movement: "Reverse Crunch" is not the cable one.
     const equipment = upstreamEquipment(e.name) ?? 'body'
-    const key = matchKey(e.name, equipment)
+    const key = matchKey(plainName(e.name), equipment)
     if (key) byKey.set(key, [...(byKey.get(key) ?? []), e])
   }
   const matches = new Map()
@@ -120,6 +125,21 @@ export function filesFor(clipId, header) {
 
 const sha256 = buffer => createHash('sha256').update(buffer).digest('hex')
 const sorted = object => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : 1)))
+
+const VERDICTS = ['ok', 'doubtful', 'wrong']
+
+/** Throws on a record that a typing mistake would otherwise turn silently into "not watched". An exercise without
+ *  a match may keep its record: `wrong` also becomes a veto. */
+export function checkWatched(watched, library) {
+  const libraryIds = new Set(library.map(e => e.id))
+  for (const [id, { verdict, note }] of Object.entries(watched.matches)) {
+    if (!libraryIds.has(id)) throw new Error(`Watched ${id}: not in the library`)
+    if (!VERDICTS.includes(verdict)) {
+      throw new Error(`Watched ${id}: unknown verdict "${verdict}", expected ${VERDICTS.join(', ')}`)
+    }
+    if (verdict !== 'ok' && !note?.trim()) throw new Error(`Watched ${id}: the verdict "${verdict}" needs a note`)
+  }
+}
 
 /** Only a clip that was watched and judged ok, for this exercise, at this commit, reaches the app. */
 function verdictOf(watched, id, clipId) {
@@ -337,6 +357,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const aliases = JSON.parse(readFileSync(ALIASES, 'utf8'))
   delete aliases.$comment
   const watched = JSON.parse(readFileSync(WATCHED, 'utf8'))
+  checkWatched(watched, library)
   const mapping = buildMatches(library, catalog, aliases)
   const manifest = await buildManifest(mapping.matches, watched, catalog, readFile)
   writeFileSync(OUT_JSON, `${JSON.stringify(manifest)}\n`)
