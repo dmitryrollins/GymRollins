@@ -44,6 +44,25 @@ import UIKit
         #expect(view.gestureRecognizerShouldBegin(UIScrollView().panGestureRecognizer))
     }
 
+    /// Only the drag holds the page's scrolling back: a pinch or a tap must not delay it.
+    @Test func thePagesScrollingWaitsForTheDragOnly() throws {
+        let view = ExercisePlayerView(frame: .zero)
+        let scroll = UIScrollView().panGestureRecognizer
+        let own = try #require(view.gestureRecognizers)
+        #expect(own.count == 3)
+        for recognizer in own {
+            #expect(view.gestureRecognizer(recognizer, shouldBeRequiredToFailBy: scroll)
+                == (recognizer is UIPanGestureRecognizer))
+        }
+    }
+
+    /// A finger that only scrolls the page past the body must not stop its slow rotation, so the view may not act on
+    /// a touch before a drag, pinch or tap has been recognized.
+    @Test func theViewIgnoresTouchesUntilAGestureIsRecognized() {
+        let onTouch = NSSelectorFromString("gestureRecognizer:shouldReceiveTouch:")
+        #expect(!ExercisePlayerView(frame: .zero).responds(to: onTouch))
+    }
+
     @Test func anEntryBecomesAnUpstreamExercise() throws {
         let exercise = try Exercise3DPlayer.exercise(from: entry)
         #expect(exercise.id == "barbell-bench-press")

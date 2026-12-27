@@ -186,13 +186,6 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   }
   public required init?(coder: NSCoder) { nil }
 
-  // Stop on finger down, before the pan threshold, tap hit test or pinch.
-  // Keep the chosen angle for this exercise even after a pause/resume.
-  public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-    autoOrbit.takeControl()
-    return true
-  }
-
   /// A drag turns the body only when it starts more sideways than up or down, so the page still scrolls.
   public static func startsTurn(velocity: CGPoint) -> Bool { abs(velocity.x) > abs(velocity.y) }
 
@@ -473,7 +466,10 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
     if transition == nil { revealGuide() }
   }
 
+  // The slow rotation stops for good once the user turns, zooms or taps the body, so the chosen angle stays, even
+  // after a pause. Not on finger down: that finger may only be scrolling the page.
   @objc private func orbit(_ pan: UIPanGestureRecognizer) {
+    autoOrbit.takeControl()
     guard var angle else { return }
     let d = pan.translation(in: self)
     pan.setTranslation(.zero, in: self)
@@ -486,6 +482,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   }
 
   @objc private func pinch(_ pinch: UIPinchGestureRecognizer) {
+    autoOrbit.takeControl()
     guard var angle else { return }
     transition = nil
     angle.zoom = min(4, max(0.40, angle.zoom * Float(pinch.scale)))
@@ -502,6 +499,7 @@ public final class ExercisePlayerView: UIView, UIGestureRecognizerDelegate {
   }
 
   @objc private func tap(_ tap: UITapGestureRecognizer) {
+    autoOrbit.takeControl()
     guard let clip, let ray = view.ray(through: tap.location(in: view)) else { return }
     let hit = clip.hit(origin: ray.origin, direction: ray.direction)
     muscle = muscle == hit ? 0 : hit

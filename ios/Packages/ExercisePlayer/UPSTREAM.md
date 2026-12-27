@@ -24,3 +24,5 @@ and error callbacks, so the app wraps `ExercisePlayerView` itself.
   still scrolls the page. Upstream takes every drag.
 - That drag wins over any other pan, including the system's swipe back, but not the swipe from the screen's edge
   (`turnBeats`, `gestureRecognizer(_:shouldBeRequiredToFailBy:)`). Upstream wins over scroll views only.
+- The slow rotation stops when a drag, pinch or tap is recognized (`orbit`, `pinch`, `tap`), so scrolling the page past
+  the body leaves it turning. Upstream stops it on any touch, in `gestureRecognizer(_:shouldReceive:)`, which is gone.

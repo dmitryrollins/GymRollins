@@ -12,12 +12,8 @@ struct ExerciseDetailView: View {
         if let ex = env.library.exercise(exerciseId) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // 3:2 like the upstream photos, so the card doesn't jump when a photo replaces the icon.
-                    ExercisePhotoView(exercise: ex, iconSize: 120, showsCredit: true)
-                        .aspectRatio(3 / 2, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .background(Theme.card)
-                        .clipShape(.rect(cornerRadius: 24))
+                    ExerciseMediaCard(exercise: ex, env: env)
+                        .id(ex.id) // another exercise starts fresh: its own files, form and pause
                     Text(DisplayName.of(ex.name)).font(Theme.display(34))
                         .accessibilityIdentifier("detail.title")
                     if let error { Text(error).foregroundStyle(Theme.destructive) }

@@ -41,6 +41,8 @@ final class AppEnvironment {
     var exercisePreferences: [String: ExercisePreference] = [:]
     /// Exercise photos (own media -> free-exercise-db -> wger -> illustration) and their on-demand loader.
     let media: ExerciseMediaService
+    /// 3D exercises: their files and player.
+    let exercise3D: Exercise3DService
     /// Exercise names in other languages (wger) with their credits; search and import matching use them too.
     let otherNames: ExerciseNamesI18n?
     /// `<API_URL>/mcp`, nil when this build has no API.
@@ -113,6 +115,7 @@ final class AppEnvironment {
             Self.clearTodaySwitches(in: defaults)
             defaults.removeObject(forKey: Self.gymLocationCheckedKey)
             defaults.removeObject(forKey: ExerciseRestStore.key) // UI tests share the simulator's defaults
+            defaults.removeObject(forKey: ExerciseMediaCardModel.lastSideKey) // likewise
             defaults.removeObject(forKey: PlanWeightsLbCleanup.flagKey) // a fresh store's plan hasn't been cleaned
             defaults.removeObject(forKey: Self.measuredBackfillKey) // nor have a fresh store's workouts been read (plan 40)
             defaults.removeObject(forKey: Self.gymLearningCatchUpKey) // nor have a fresh store's workouts taught a gym
@@ -171,6 +174,7 @@ final class AppEnvironment {
         self.fakeAgentCalls = nil
         #endif
         self.media = media ?? ExerciseMediaService.make(options: options)
+        self.exercise3D = Exercise3DService.make(options: options)
         let otherNames = ExerciseNamesI18n.bundled()
         self.otherNames = otherNames
         self.bundledLibrary = try ExerciseLibrary.load(from: url, otherNames: otherNames?.searchNames ?? [:],

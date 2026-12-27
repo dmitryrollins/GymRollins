@@ -8,8 +8,13 @@ enum AIPhotoNotice {
         "should be done. Follow the written instructions, and stop if anything feels wrong."
 }
 
-/// Small "AI" capsule on an AI-generated photo. Tapping it explains that the image may be inaccurate.
+/// Small "AI" capsule on AI-generated media, with a photo's wording unless told otherwise. Tapping it explains that
+/// what is shown may be inaccurate.
 struct AIPhotoBadge: View {
+    var title = AIPhotoNotice.title
+    var message = AIPhotoNotice.message
+    var label = "AI-generated image. Double-tap for details."
+    var identifier = "exercise.photo.aiBadge"
     @State private var showNotice = false
 
     var body: some View {
@@ -25,12 +30,12 @@ struct AIPhotoBadge: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("AI-generated image. Double-tap for details.")
-        .accessibilityIdentifier("exercise.photo.aiBadge")
-        .alert(AIPhotoNotice.title, isPresented: $showNotice) {
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+        .alert(title, isPresented: $showNotice) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(AIPhotoNotice.message)
+            Text(message)
         }
     }
 }

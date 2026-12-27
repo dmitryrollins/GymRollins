@@ -76,6 +76,13 @@ struct LaunchOptions {
     /// DEBUG/UI-test only (`-uiTesting -uiTestingPhotos`): exercises show locally drawn stand-in photos instead of the
     /// body-part illustration, so the photo UI can be tested without the network. Plain `-uiTesting` shows none.
     let uiTestingPhotos: Bool
+    /// DEBUG/UI-test only (`-uiTesting -uiTesting3D`): the barbell bench press has a 3D version with two mistakes and a
+    /// flat stand-in player. Plain `-uiTesting` has no 3D.
+    let uiTesting3D: Bool
+    /// DEBUG/UI-test only (`-uiTesting -uiTesting3DFails`): the same, but the player reports an error.
+    let uiTesting3DFails: Bool
+    /// DEBUG/UI-test only (`-uiTesting -uiTesting3DLive`): the real 3D files and player, over the network.
+    let uiTesting3DLive: Bool
     #if DEBUG
     /// `-importFixture`: the onboarding/Settings CSV import step uses the bundled sample CSV
     /// (`ImportFixture.csv`) instead of presenting `.fileImporter`, since XCUITest can't drive the Files UI
@@ -142,8 +149,14 @@ struct LaunchOptions {
         importFixtureSource = arguments.firstIndex(of: "-importFixture")
             .flatMap { arguments.indices.contains($0 + 1) ? ImportSource(rawValue: arguments[$0 + 1]) : nil } ?? .fitbod
         uiTestingPhotos = arguments.contains("-uiTestingPhotos")
+        uiTesting3D = arguments.contains("-uiTesting3D")
+        uiTesting3DFails = arguments.contains("-uiTesting3DFails")
+        uiTesting3DLive = arguments.contains("-uiTesting3DLive")
         #else
         uiTestingPhotos = false
+        uiTesting3D = false
+        uiTesting3DFails = false
+        uiTesting3DLive = false
         #endif
         #if DEBUG
         // `-noSeed` simulates a fresh install of a real user (sync UI tests pull everything from the server).
