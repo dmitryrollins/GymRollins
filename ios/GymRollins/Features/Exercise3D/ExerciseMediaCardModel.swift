@@ -24,6 +24,7 @@ final class ExerciseMediaCardModel {
     let entry: Exercise3DEntry?
     private(set) var phase: Phase = .photo
     private(set) var side: Side = .three
+    private var hasPhotos: Bool
     /// Nil is the right form.
     private(set) var mistakeId: String?
     /// The play/pause button's state; `isPlaying` also asks whether the movement can be seen.
@@ -31,7 +32,6 @@ final class ExerciseMediaCardModel {
 
     @ObservationIgnored private let source: (any Exercise3DSource)?
     @ObservationIgnored private let exerciseId: String
-    @ObservationIgnored private let hasPhotos: Bool
     @ObservationIgnored private let defaults: UserDefaults
     /// The player had an error. Not tried again on this screen, or the card would grow and shrink on every return.
     @ObservationIgnored private var playerHasFailed = false
@@ -81,6 +81,13 @@ final class ExerciseMediaCardModel {
     func playerFailed() {
         playerHasFailed = true
         resize { phase = .photo }
+    }
+
+    /// The media answers changed while the screen is open. Photos that arrive only add the switch, so nothing slides
+    /// away under the user.
+    func photosChanged(hasPhotos: Bool) {
+        self.hasPhotos = hasPhotos
+        if !hasPhotos { side = .three }
     }
 
     /// The app opens on the side used last, on every exercise.

@@ -9,6 +9,8 @@ final class Exercise3DFetchAhead {
     private let lowPower: () -> Bool
     private let pause: Duration
     private var current: Task<Void, Never>?
+    /// What the latest run was for.
+    private var lastWeek: [String]?
 
     /// `planned` is the week's exercises, nearest day first; a run that can't read them does nothing. `pause` is how
     /// long the downloads wait: the launch goes first, and a burst of plan edits ends in one run.
@@ -35,14 +37,24 @@ final class Exercise3DFetchAhead {
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
+    /// After a workout was saved, which on a rest day changes the workout Today suggests. Most saves change nothing
+    /// here, and then a run in progress goes on undisturbed.
+    func runIfWeekChanged() async {
+        guard let ids = try? weekIds(), ids != lastWeek else { return }
+        await run()
+    }
+
     /// Ends the run in progress, also during its pause or between two exercises. The next `run` starts as usual.
     func stop() { current?.cancel() }
+
+    private func weekIds() throws -> [String] { try planned().filter { source.entry(for: $0) != nil } }
 
     /// Before the pause and in Low Power Mode too: until the store knows the week, opening any exercise could evict
     /// one that is planned. Nil when the plan can't be read: an empty week would end the protection of everything.
     private func keepWeek() async -> [String]? {
         do {
-            let ids = try planned().filter { source.entry(for: $0) != nil }
+            let ids = try weekIds()
+            lastWeek = ids
             await source.keep(Set(ids))
             return ids
         } catch {

@@ -10,6 +10,7 @@ struct ExerciseMediaCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let exercise: Exercise
     private let player: Exercise3DService.Player
+    private let media: ExerciseMediaService
     @State private var model: ExerciseMediaCardModel
     /// The photo is still under the 3D page instead of beside it. Lasts until 3D has faded in completely.
     @State private var photoIsCover = true
@@ -25,10 +26,14 @@ struct ExerciseMediaCard: View {
         player = env.exercise3D.player
         // Read here and not from the view's environment, which isn't there yet: the card has to open in its final size.
         let startsPaused = UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled
-        let hasPhotos = env.media.provider.candidates(for: exercise).contains { !$0.photos.isEmpty }
+        media = env.media
         _model = State(initialValue: ExerciseMediaCardModel(
-            source: env.exercise3D.source, exerciseId: exercise.id, hasPhotos: hasPhotos, startsPaused: startsPaused,
-            defaults: env.defaults))
+            source: env.exercise3D.source, exerciseId: exercise.id, hasPhotos: Self.hasPhotos(exercise, in: env.media),
+            startsPaused: startsPaused, defaults: env.defaults))
+    }
+
+    private static func hasPhotos(_ exercise: Exercise, in media: ExerciseMediaService) -> Bool {
+        media.provider.candidates(for: exercise).contains { !$0.photos.isEmpty }
     }
 
     var body: some View {
@@ -43,6 +48,8 @@ struct ExerciseMediaCard: View {
                 }
                 .background(Theme.card)
                 .clipShape(.rect(cornerRadius: Theme.cardRadius))
+                // The 3D scene fades to black at its edges, like the page, so the card needs an outline.
+                .overlay { if model.isTall { Self.hairline(.rect(cornerRadius: Theme.cardRadius)) } }
             if model.isTall, let mistakes = model.entry?.mistakes, !mistakes.isEmpty {
                 // Takes its place before 3D is ready, so the page below moves only once.
                 Exercise3DFormRow(mistakes: mistakes, selected: model.mistakeId) { id in
@@ -56,6 +63,10 @@ struct ExerciseMediaCard: View {
         .onAppear { isOnScreen = true }
         .onDisappear { isOnScreen = false }
         .task { await model.load() }
+        // Also at the start: the answers may have changed since `init`.
+        .onChange(of: media.revision.value, initial: true) {
+            slidePages { model.photosChanged(hasPhotos: Self.hasPhotos(exercise, in: media)) }
+        }
     }
 
     // MARK: Pages
@@ -68,6 +79,8 @@ struct ExerciseMediaCard: View {
             ExercisePhotoView(exercise: exercise, iconSize: 120, showsCredit: true, fitsWholePhoto: model.isTall)
                 .contentShape(.rect)
                 .gesture(sidewaysPan(width: width, isEnabled: model.showsSwitch && model.side == .photos))
+                // Beside the card it lies over the page's margin, and would take the taps there.
+                .allowsHitTesting(!showsThree)
                 .accessibilityHidden(showsThree)
                 .offset(x: photoOffset(width: width))
             if let entry = model.entry, let folder = model.folder {
@@ -98,12 +111,17 @@ struct ExerciseMediaCard: View {
             HStack {
                 AIPhotoBadge(title: Exercise3DNotice.title, message: Exercise3DNotice.message,
                              label: "AI-generated 3D. Double-tap for details.", identifier: "exercise.3d.aiBadge")
+                    .overlay { Self.hairline(.capsule) }
                 Spacer()
                 playPauseButton
             }
             .padding(.leading, 10)
             .padding([.trailing, .bottom], 8)
         }
+    }
+
+    private static func hairline(_ shape: some InsettableShape) -> some View {
+        shape.strokeBorder(Theme.divider, lineWidth: 1).allowsHitTesting(false)
     }
 
     private func formName(_ entry: Exercise3DEntry) -> String {
@@ -157,13 +175,17 @@ struct ExerciseMediaCard: View {
                     let side = ExerciseMediaCardModel.side(afterDrag: dx, width: width, from: model.side)
                     if side != model.side { model.show(side) }
                 }
-                drag = 0
             }
         }
     }
 
+    /// Every change of side goes through here. The finger's distance goes too: a drag cut short by the switch or a
+    /// form may not report its end.
     private func slidePages(_ change: () -> Void) {
-        withAnimation(reduceMotion ? nil : Self.slide, change)
+        withAnimation(reduceMotion ? nil : Self.slide) {
+            change()
+            drag = 0
+        }
     }
 
     // MARK: Controls
@@ -188,7 +210,7 @@ struct ExerciseMediaCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
-                .background(isSelected ? Self.selectedSegment : .clear, in: .capsule)
+                .background(isSelected ? Theme.selectedSegment : .clear, in: .capsule)
                 .padding(.horizontal, 4)
                 .frame(minHeight: Theme.minTapSize)
                 .contentShape(.rect)
@@ -197,9 +219,6 @@ struct ExerciseMediaCard: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("exercise.3d.switch.\(side.rawValue)")
     }
-
-    /// Lighter than `cardInner`, as in a segmented control: white is 5.2:1 on it.
-    private static let selectedSegment = Color(hex: 0x6B6B70)
 
     private var playPauseButton: some View {
         Button { model.userPlaying.toggle() } label: {

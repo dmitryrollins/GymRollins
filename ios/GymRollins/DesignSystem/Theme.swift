@@ -12,6 +12,8 @@ enum Theme {
     static let card = Color(hex: 0x1C1C1E)
     /// Apple's dark tertiary grouped background.
     static let cardInner = Color(hex: 0x2C2C2E)
+    /// The chosen part of a switch on `cardInner`, lighter as in a segmented control: white is 5.2:1 on it.
+    static let selectedSegment = Color(hex: 0x6B6B70)
     /// Apple's opaque dark separator.
     static let divider = Color(hex: 0x38383A)
     static let textPrimary = Color.white

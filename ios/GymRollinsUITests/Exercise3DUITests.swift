@@ -60,6 +60,19 @@ final class Exercise3DUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["detail.title"].exists)
     }
 
+    /// The photo page waits to the right of the card, over the page's margin.
+    func testThePhotosTakeNoTapsWhile3DShows() {
+        let app = XCUIApplication.launchReady(["-uiTestingPhotos", "-uiTesting3D"])
+        app.openBenchDetail()
+        let body = app.images["exercise.3d"]
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 10, dy: 0)).tap()
+        app.buttons["exercise.3d.switch.photos"].tap()
+        let photo = app.images["exercise.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        XCTAssertEqual(photo.label, "Start position", "a tap beside the card flipped the hidden photos")
+    }
+
     func testChoosingAMistakeOnPhotosReturnsTo3D() {
         let app = XCUIApplication.launchReady(["-uiTestingPhotos", "-uiTesting3D"])
         app.openBenchDetail()

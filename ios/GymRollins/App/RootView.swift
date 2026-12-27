@@ -58,6 +58,9 @@ struct RootView: View {
             await env.syncHealth() // after the session is restored: the Health import checks who is signed in
         }
         .task(id: fetchAheadKey) { await env.exercise3DFetchAhead?.run() }
+        // Not part of the key: that would stop and restart the downloads on every weigh-in. A task of its own, so the
+        // next save doesn't cancel a run this one started.
+        .onChange(of: env.dataRevision) { Task { await env.exercise3DFetchAhead?.runIfWeekChanged() } }
         .onChange(of: scenePhase) { _, phase in
             env.sync.setActive(phase == .active)
             if phase == .active {

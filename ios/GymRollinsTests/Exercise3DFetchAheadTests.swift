@@ -9,9 +9,10 @@ import Testing
 @Suite struct Exercise3DFetchAheadTests {
     // MARK: What is planned
 
-    private func makeEnv(_ source: (any Exercise3DSource)? = nil) throws -> AppEnvironment {
+    private func makeEnv(_ source: (any Exercise3DSource)? = nil,
+                         now: String = "2026-09-26T09:00:00Z") throws -> AppEnvironment {
         let defaults = try #require(UserDefaults(suiteName: "Exercise3DFetchAheadTests.\(UUID())"))
-        return try AppEnvironment(options: LaunchOptions(arguments: ["-uiTesting", "-fixedNow", "2026-09-26T09:00:00Z"]),
+        return try AppEnvironment(options: LaunchOptions(arguments: ["-uiTesting", "-fixedNow", now]),
                                   defaults: defaults,
                                   exercise3D: source.map { Exercise3DService(source: $0, player: .standIn) })
     }
@@ -232,6 +233,50 @@ import Testing
         await Exercise3DFetchAhead(source: source, planned: { throw CocoaError(.fileReadUnknown) },
                                    lowPower: { false }, pause: .zero).run()
         #expect(await source.events.isEmpty)
+    }
+
+    // MARK: After a workout is saved
+
+    @Test func theSameWeekIsNotFetchedAgain() async throws {
+        let source = FakeSource(holding: ["a"])
+        let plan = Plan(["a", "b"])
+        let ahead = Exercise3DFetchAhead(source: source, planned: { plan.ids }, lowPower: { false }, pause: .zero)
+        let run = Task { await ahead.run() }
+        try await wait("the run downloads") { await source.prepared == ["a"] }
+        await ahead.runIfWeekChanged()
+        plan.ids = ["a", "none", "b"]
+        await ahead.runIfWeekChanged() // the new one has no 3D version
+        await source.release()
+        await run.value
+        #expect(await source.events == [.keep(["a", "b"]), .prepare("a", .unmeteredOnly), .prepare("b", .unmeteredOnly)],
+                "the run in progress went on")
+    }
+
+    @Test func aChangedWeekIsFetched() async {
+        let source = FakeSource()
+        let plan = Plan(["a"])
+        let ahead = Exercise3DFetchAhead(source: source, planned: { plan.ids }, lowPower: { false }, pause: .zero)
+        await ahead.run()
+        plan.ids = ["b", "a"]
+        await ahead.runIfWeekChanged()
+        #expect(await source.prepared == ["a", "b", "a"])
+    }
+
+    /// The seed's Sunday is a rest day: Today suggests the workout trained longest ago.
+    @Test func savingAWorkoutOnARestDayChangesTheWeek() async throws {
+        let source = FakeSource()
+        let env = try makeEnv(source, now: "2026-09-27T09:00:00Z")
+        let ahead = try #require(env.exercise3DFetchAhead)
+        await ahead.run()
+        let keeps = await source.events.filter { if case .keep = $0 { true } else { false } }.count
+        let suggested = try #require(try env.todaysPlan().plan.routineToStart)
+        try env.workouts.save(Workout(startedAt: env.now().addingTimeInterval(-60), endedAt: env.now(),
+                                      routineId: suggested.id, name: suggested.name))
+        let next = try #require(try env.plannedExerciseIds().first)
+        await ahead.runIfWeekChanged()
+        #expect(await source.events.filter { if case .keep = $0 { true } else { false } }.count == keeps + 1)
+        #expect(await source.prepared.contains(next))
+        #expect(try env.todaysPlan().plan.routineToStart?.id != suggested.id)
     }
 
     // MARK: Removing the downloads

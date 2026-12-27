@@ -149,6 +149,27 @@ import Testing
         #expect(model.side == .three)
     }
 
+    /// The photo list can arrive while the screen is open.
+    @Test func photosThatArriveLaterGetTheSwitch() {
+        let model = model(hasPhotos: false)
+        model.playerReady()
+        model.photosChanged(hasPhotos: true)
+        #expect(model.showsSwitch)
+        #expect(model.side == .three, "nothing slides away under the user")
+        model.show(.photos)
+        #expect(model.side == .photos)
+    }
+
+    @Test func photosThatGoAwayLeaveThe3DSide() {
+        let model = model()
+        model.playerReady()
+        model.show(.photos)
+        model.photosChanged(hasPhotos: false)
+        #expect(!model.showsSwitch)
+        #expect(model.side == .three)
+        #expect(self.model().side == .photos, "the side the user chose is still remembered")
+    }
+
     // MARK: Playing
 
     @Test func itPlaysOnlyWhenSeen() {

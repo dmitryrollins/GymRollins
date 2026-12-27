@@ -89,8 +89,9 @@ final class Exercise3DLiveUITests: XCTestCase {
         capture("right form again", after: 2)
     }
 
-    /// The body turns slowly by itself until the user takes over; a scroll that starts on it isn't that.
-    func testOnlyTurningTheBodyStopsItsSlowRotation() {
+    /// Asserts only that the page springs back. Look at the screenshots for the slow rotation: it goes on after a
+    /// scroll that starts on the body, and stops once the user turns the body.
+    func testAPullOnTheBodySpringsThePageBack() {
         let (_, body) = openBench()
         let top = body.frame.minY
         // Pulled down at the top of the page, so it springs back to where it was.
