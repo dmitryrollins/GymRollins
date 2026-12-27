@@ -29,16 +29,16 @@ import Testing
         let push = ["0025", "0314", "0319", "0155", "0194", "0313", "0070"]
         let pull = ["0198", "0861", "0541", "0203", "0603", "0201"]
         let upper = ["0405", "0334", "0215", "0030", "0251"]
-        #expect(env.plannedExerciseIds() == push + ["0043"] + pull + upper)
-        #expect(env.plannedExerciseIds(days: 1) == push)
+        #expect(try env.plannedExerciseIds() == push + ["0043"] + pull + upper)
+        #expect(try env.plannedExerciseIds(days: 1) == push)
     }
 
     @Test func theWeekEndsAfterTheSixthLaterDay() throws {
         let env = try makeEnv()
         try add("0739", onDay: 6, env)
         try add("0043", onDay: 7, env)
-        #expect(env.plannedExerciseIds().contains("0739"))
-        #expect(!env.plannedExerciseIds().contains("0043"))
+        #expect(try env.plannedExerciseIds().contains("0739"))
+        #expect(try !env.plannedExerciseIds().contains("0043"))
     }
 
     @Test func readingTheWeekTakesNothing() throws {
@@ -48,10 +48,25 @@ import Testing
         PlannedSwitchStore(defaults: env.defaults).set(pull.id, on: monday)
         try add("0043", onDay: 4, env)
         let revision = env.laterDayRevision
-        #expect(env.plannedExerciseIds().contains("0043"))
+        #expect(try env.plannedExerciseIds().contains("0043"))
         #expect(PlannedSwitchStore(defaults: env.defaults).all()[monday] == pull.id)
         #expect(LaterDayPlanStore(defaults: env.defaults).days() == [TodayPlan.dayKey(date(4, env))])
         #expect(env.laterDayRevision == revision, "reading must not start another run")
+    }
+
+    /// A change that doesn't apply right now comes back when the week does, so a run in between must leave it alone.
+    @Test func readingTheWeekLeavesAChangeThatDoesNotApplyNow() throws {
+        let env = try makeEnv()
+        let monday = try env.laterDay(on: date(2, env))
+        let push = try #require(monday.scheduled)
+        let pull = try #require(try env.routines.all().first { $0.name.hasPrefix("Pull") })
+        try add("0043", onDay: 2, env)
+
+        try env.routines.setSchedule(weekday: 1, routineId: pull.id)
+        #expect(try !env.plannedExerciseIds().contains("0043"), "the change belongs to the other workout")
+        try env.routines.setSchedule(weekday: 1, routineId: push.id)
+        #expect(try env.plannedExerciseIds().contains("0043"))
+        #expect(try env.laterDay(on: date(2, env)).changed)
     }
 
     @Test func aPlainUITestLaunchFetchesNothing() throws {
@@ -182,5 +197,35 @@ import Testing
         await second.value
         #expect(await source.prepared == ["a", "c", "a"], "b is no longer planned")
         #expect(await source.mostAtOnce == 1)
+    }
+
+    /// A burst of edits: the run in the middle is replaced during its pause, while the first is still on a file.
+    @Test func theThirdRunAlsoWaitsForTheFirst() async throws {
+        let source = FakeSource(holding: ["a"])
+        let plan = Plan(["a"])
+        let ahead = Exercise3DFetchAhead(source: source, planned: { plan.ids }, lowPower: { false },
+                                         pause: .milliseconds(200))
+        let first = Task { await ahead.run() }
+        try await wait("the first run downloads") { await source.prepared == ["a"] }
+        plan.ids = ["b"]
+        let second = Task { await ahead.run() }
+        try await wait("the second run pauses") { await source.events.contains(.keep(["b"])) }
+        plan.ids = ["c"]
+        let third = Task { await ahead.run() }
+        try await wait("the third run pauses") { await source.events.contains(.keep(["c"])) }
+        try await Task.sleep(for: .milliseconds(600)) // well past the pause: only the first run holds it back
+        #expect(await source.prepared == ["a"])
+        await source.release()
+        for run in [first, second, third] { await run.value }
+        #expect(await source.prepared == ["a", "c"])
+        #expect(await source.mostAtOnce == 1)
+    }
+
+    /// An empty week would end the protection of everything on the phone.
+    @Test func aWeekThatCannotBeReadChangesNothing() async {
+        let source = FakeSource()
+        await Exercise3DFetchAhead(source: source, planned: { throw CocoaError(.fileReadUnknown) },
+                                   lowPower: { false }, pause: .zero).run()
+        #expect(await source.events.isEmpty)
     }
 }

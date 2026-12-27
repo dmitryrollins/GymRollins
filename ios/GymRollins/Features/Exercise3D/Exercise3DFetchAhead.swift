@@ -5,14 +5,14 @@ import Foundation
 @MainActor
 final class Exercise3DFetchAhead {
     private let source: any Exercise3DSource
-    private let planned: () -> [String]
+    private let planned: () throws -> [String]
     private let lowPower: () -> Bool
     private let pause: Duration
     private var current: Task<Void, Never>?
 
-    /// `planned` is the week's exercises, nearest day first. `pause` is how long the downloads wait: the launch goes
-    /// first, and a burst of plan edits ends in one run.
-    init(source: any Exercise3DSource, planned: @escaping () -> [String], lowPower: @escaping () -> Bool,
+    /// `planned` is the week's exercises, nearest day first; a run that can't read them does nothing. `pause` is how
+    /// long the downloads wait: the launch goes first, and a burst of plan edits ends in one run.
+    init(source: any Exercise3DSource, planned: @escaping () throws -> [String], lowPower: @escaping () -> Bool,
          pause: Duration = .seconds(2)) {
         self.source = source
         self.planned = planned
@@ -24,19 +24,32 @@ final class Exercise3DFetchAhead {
     func run() async {
         let previous = current
         previous?.cancel()
-        let task = Task { await fetch(after: previous) }
+        let task = Task {
+            let ids = await keepWeek()
+            // A replaced run still finishes the file it is on. Every run waits here, even one that is replaced itself,
+            // so a burst of edits never ends in two runs downloading at once.
+            await previous?.value
+            if let ids { await download(ids) }
+        }
         current = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
-    private func fetch(after previous: Task<Void, Never>?) async {
-        let ids = planned().filter { source.entry(for: $0) != nil }
-        // Before the pause and in Low Power Mode too: until the store knows the week, opening any exercise could
-        // evict one that is planned.
-        await source.keep(Set(ids))
+    /// Before the pause and in Low Power Mode too: until the store knows the week, opening any exercise could evict
+    /// one that is planned. Nil when the plan can't be read: an empty week would end the protection of everything.
+    private func keepWeek() async -> [String]? {
+        do {
+            let ids = try planned().filter { source.entry(for: $0) != nil }
+            await source.keep(Set(ids))
+            return ids
+        } catch {
+            MediaLog.log.error("Planned 3D exercises not read: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private func download(_ ids: [String]) async {
         do { try await Task.sleep(for: pause) } catch { return }
-        // A replaced run still finishes the file it is on. Waiting for it keeps this to one exercise at a time.
-        await previous?.value
         for id in ids {
             guard !Task.isCancelled, !lowPower() else { return }
             do {

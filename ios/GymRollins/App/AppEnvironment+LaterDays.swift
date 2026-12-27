@@ -19,20 +19,27 @@ extension AppEnvironment {
     /// rest day is an empty plan). A change that no longer applies is removed; nothing is taken.
     func laterDay(on date: Date) throws -> LaterDay {
         let all = try routines.all()
-        let routine = try routines.schedule().routineId(on: date).flatMap { id in all.first { $0.id == id } }
-        let scheduled = routine?.paused == true ? nil : routine
-        let day = TodayPlan.dayKey(date)
+        let (plan, scheduled) = laterDayPlan(on: date, routines: all, schedule: try routines.schedule())
         let store = LaterDayPlanStore(defaults: defaults)
-        let plan: TodayPlan
-        if let stored = store.plan(day: day, routines: all, scheduled: scheduled?.id) {
-            plan = stored
-        } else {
-            if store.days().contains(day) { store.remove(day: day) }
-            plan = DayPreview.plan(day: day, scheduled: scheduled, routines: all,
-                                   planned: PlannedSwitchStore(defaults: defaults).all()[day])
-                ?? TodayPlan(day: day, kind: .empty, base: nil, exercises: [], edited: false)
+        if store.days().contains(plan.day),
+           store.plan(day: plan.day, routines: all, scheduled: scheduled?.id) == nil {
+            store.remove(day: plan.day)
         }
         return LaterDay(plan: plan, scheduled: scheduled, changed: isLaterDayChanged(plan))
+    }
+
+    /// The same plan, and the workout the week has on that day, without removing or taking anything: a change that
+    /// doesn't apply right now is passed over and stays stored.
+    func laterDayPlan(on date: Date, routines all: [Routine],
+                      schedule: WeekSchedule) -> (plan: TodayPlan, scheduled: Routine?) {
+        let routine = schedule.routineId(on: date).flatMap { id in all.first { $0.id == id } }
+        let scheduled = routine?.paused == true ? nil : routine
+        let day = TodayPlan.dayKey(date)
+        let plan = LaterDayPlanStore(defaults: defaults).plan(day: day, routines: all, scheduled: scheduled?.id)
+            ?? DayPreview.plan(day: day, scheduled: scheduled, routines: all,
+                               planned: PlannedSwitchStore(defaults: defaults).all()[day])
+            ?? TodayPlan(day: day, kind: .empty, base: nil, exercises: [], edited: false)
+        return (plan, scheduled)
     }
 
     /// Where Today's editor keeps changes to the later day `date` falls on.
