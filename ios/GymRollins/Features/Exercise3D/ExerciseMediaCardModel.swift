@@ -29,6 +29,8 @@ final class ExerciseMediaCardModel {
     private(set) var mistakeId: String?
     /// The play/pause button's state; `isPlaying` also asks whether the movement can be seen.
     var userPlaying: Bool
+    /// The AI badge's note lies over the card. The movement waits under it and goes on when it closes.
+    var isNoticeOpen = false
 
     @ObservationIgnored private let source: (any Exercise3DSource)?
     @ObservationIgnored private let exerciseId: String
@@ -110,7 +112,7 @@ final class ExerciseMediaCardModel {
 
     /// `active` is whether the screen is in front and the app in the foreground.
     func isPlaying(active: Bool) -> Bool {
-        active && isReady && side == .three && userPlaying
+        active && isReady && side == .three && userPlaying && !isNoticeOpen
     }
 
     /// The side a drag ends on: it counts from a fifth of the card's width, toward the other side only.

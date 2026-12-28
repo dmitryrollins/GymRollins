@@ -197,6 +197,16 @@ import Testing
         #expect(!model.isPlaying(active: true))
     }
 
+    @Test func itPausesUnderTheBadgesNote() {
+        let model = model()
+        model.playerReady()
+        model.isNoticeOpen = true
+        #expect(!model.isPlaying(active: true))
+        #expect(model.userPlaying, "the button keeps the user's choice")
+        model.isNoticeOpen = false
+        #expect(model.isPlaying(active: true))
+    }
+
     @Test func itCanStartPaused() {
         let model = model(startsPaused: true)
         model.playerReady()

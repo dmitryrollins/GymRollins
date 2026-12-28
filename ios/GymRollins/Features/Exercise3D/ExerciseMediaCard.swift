@@ -113,7 +113,8 @@ struct ExerciseMediaCard: View {
                 .accessibilityIdentifier("exercise.3d")
             HStack {
                 AIPhotoBadge(title: Exercise3DNotice.title, message: Exercise3DNotice.message,
-                             label: "AI-generated 3D. Double-tap for details.", identifier: "exercise.3d.aiBadge")
+                             label: "AI-generated 3D. Double-tap for details.", identifier: "exercise.3d.aiBadge",
+                             onNotice: { model.isNoticeOpen = $0 })
                     .overlay { Self.hairline(.capsule) }
                 Spacer()
                 playPauseButton

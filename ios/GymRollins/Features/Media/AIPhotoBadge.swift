@@ -15,6 +15,8 @@ struct AIPhotoBadge: View {
     var message = AIPhotoNotice.message
     var label = "AI-generated image. Double-tap for details."
     var identifier = "exercise.photo.aiBadge"
+    /// Called when the note opens and when it closes.
+    var onNotice: (Bool) -> Void = { _ in }
     @State private var showNotice = false
 
     var body: some View {
@@ -32,6 +34,7 @@ struct AIPhotoBadge: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
+        .onChange(of: showNotice) { _, isOpen in onNotice(isOpen) }
         .alert(title, isPresented: $showNotice) {
             Button("OK", role: .cancel) {}
         } message: {

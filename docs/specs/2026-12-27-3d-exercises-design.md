@@ -92,7 +92,8 @@ exercise and between sets.
 - With Reduce Motion on, 3D opens paused and the user presses play, and pages change without sliding.
 - VoiceOver reads the card as one image named after the exercise and the selected form. Play/pause, the switch and the
   forms are ordinary labelled buttons. A mistake is read as "Mistake: ⟨name⟩", since its colour can't be heard.
-- Low Power Mode opens it paused too. Playback stops when the screen is covered or the app leaves the foreground.
+- Low Power Mode opens it paused too. Playback stops when the screen is covered, also by the AI badge's
+  note, or when the app leaves the foreground.
 
 ## Constraints
 

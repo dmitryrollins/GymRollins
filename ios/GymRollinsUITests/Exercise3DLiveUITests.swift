@@ -82,6 +82,16 @@ final class Exercise3DLiveUITests: XCTestCase {
         capture("paused, a second later", after: 1)
         playPause.tap()
 
+        // The two screenshots show the same pose: the movement waits under the note.
+        app.buttons["exercise.3d.aiBadge"].tap()
+        let note = app.alerts["AI-generated 3D"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        capture("under the note")
+        capture("under the note, a second later", after: 1)
+        note.buttons["OK"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        capture("playing again")
+
         app.buttons["exercise.3d.form.flare"].tap()
         XCTAssertEqual(body.label, "Barbell Bench Press, Mistake: Elbows flare out")
         capture("mistake", after: 2)
