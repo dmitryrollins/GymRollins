@@ -59,7 +59,7 @@ final class AppEnvironment {
     /// Bumps whenever today's plan is changed for today only (switch, add/delete exercises, set edits — anything saved
     /// to or cleared from `TodayPlanStore`), so the Apple Watch is re-sent today's title and Start.
     private(set) var todayPlanRevision = 0
-    /// Bumps whenever a later day is changed for that date only (by the owner or an agent), so its 3D exercises are
+    /// Bumps whenever a later day is changed for that date only (by the user or an agent), so its 3D exercises are
     /// fetched ahead too.
     private(set) var laterDayRevision = 0
     /// Bumps whenever workouts or weigh-ins are written so Log/Body screens reload.

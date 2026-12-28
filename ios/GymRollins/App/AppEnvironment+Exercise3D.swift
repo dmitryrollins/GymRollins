@@ -5,7 +5,7 @@ import Foundation
 extension AppEnvironment {
     /// The exercises planned for today and the days after it, `days` in all: nearest day first, no duplicates. Later
     /// days are only read: this runs in the background, where neither `todaysPlan(at:)` (uses up the change stored for
-    /// a date) nor `laterDay(on:)` (removes one that doesn't apply right now) may touch the owner's changes.
+    /// a date) nor `laterDay(on:)` (removes one that doesn't apply right now) may touch the user's changes.
     func plannedExerciseIds(days: Int = 7) throws -> [String] {
         let today = try todaysPlan().plan
         let all = try routines.all()
