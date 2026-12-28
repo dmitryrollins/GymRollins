@@ -11,7 +11,7 @@
   (`0015_correct_exercise_text.sql`) are generated from that file by `scripts/gen-exercise-seed.mjs`.
 - Modifications: keys are shortened (`n`, `bp`, `eq`, `tg`, `mg`, `sm`, `st`); only the English instructions are
   kept; a broken degree sign (`в°`) is fixed and text is trimmed. Instructions that contradict the exercise
-  are corrected by us: 28 steps of 16 exercises, each with the original text and the reason in
+  are corrected by us: 32 steps of 20 exercises, each with the original text and the reason in
   `scripts/exercise-text-overrides.json`.
 - Never used: the `images/` and `videos/` media, which are © Gym visual and outside the MIT license. The same goes for
   the `image`, `gif_url`, `media_id` and `attribution` fields that point to that media. Exercise photos come from

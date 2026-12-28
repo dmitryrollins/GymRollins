@@ -54,7 +54,23 @@
         "to": "Bend forward at your hips and place your hands on a stable support in front of you, such as a high bench." }
     ]
   },
+  "0312": {
+    "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
+    "steps": [
+      { "step": 2,
+        "from": "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "to": "Keep your elbows close to your torso and your palms facing each other throughout the movement." }
+    ]
+  },
   "0313": {
+    "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
+    "steps": [
+      { "step": 2,
+        "from": "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "to": "Keep your elbows close to your torso and your palms facing each other throughout the movement." }
+    ]
+  },
+  "0370": {
     "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
     "steps": [
       { "step": 2,
@@ -128,6 +144,14 @@
         "to": "Inhale and slowly let the lever rise back to the starting position." }
     ]
   },
+  "0603": {
+    "why": "shoulder press machines differ in their handles, and many turn the palms partly inward",
+    "steps": [
+      { "step": 2,
+        "from": "Grasp the handles with an overhand grip and position your hands at shoulder level.",
+        "to": "Grasp the handles and position your hands at shoulder level." }
+    ]
+  },
   "0631": {
     "why": "a muscle-up keeps the overhand grip and ends in a press above the bar",
     "steps": [
@@ -137,6 +161,14 @@
       { "step": 4,
         "from": "Continue pulling yourself up until your chest is above the bar and your arms are fully flexed.",
         "to": "Press yourself up until your chest is well above the bar and your arms are almost straight." }
+    ]
+  },
+  "0688": {
+    "why": "a scapular pull-up keeps the arms straight; pulling up to the bar is an ordinary pull-up",
+    "steps": [
+      { "step": 3,
+        "from": "Engage your back muscles and pull your body up towards the bar, focusing on squeezing your shoulder blades together.",
+        "to": "Keeping your arms straight, squeeze your shoulder blades down and together so that your body rises slightly." }
     ]
   },
   "0861": {

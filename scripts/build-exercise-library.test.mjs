@@ -55,14 +55,17 @@ test('the seed keeps the original text, and the migration after it corrects the 
   const seed = seedSql(corrected, overrides)
   assert.match(seed, /'\["Sit down\.","Pull up\."\]'/)
   assert.doesNotMatch(seed, /Pull down/)
-  const sql = correctionsSql(corrected, overrides)
+  const sql = correctionsSql(corrected, overrides, { '0494': [['power-rack']] })
   assert.match(sql, /UPDATE exercises SET st = '\["Sit down\.","Pull down, don''t jerk\."\]' WHERE id = '1';/)
-  assert.equal(sql.match(/UPDATE /g).length, 1)
+  assert.equal(sql.match(/UPDATE exercises /g).length, 1)
+  assert.match(sql, /UPDATE exercise_requirements SET groups = '\[\["power-rack"\]\]' WHERE exercise_id = '0494';/)
 })
 
 test('the committed migrations are the generated ones', () => {
   const library = JSON.parse(readFileSync(resolve(root, 'ios/GymRollins/Resources/exercises.json'), 'utf8'))
+  const { requirements } = JSON.parse(
+    readFileSync(resolve(root, 'ios/GymRollins/Resources/equipment-requirements.json'), 'utf8'))
   const migration = name => readFileSync(resolve(root, 'server/migrations', name), 'utf8')
   assert.equal(migration('0003_seed_exercises.sql'), seedSql(library, readOverrides()))
-  assert.equal(migration('0015_correct_exercise_text.sql'), correctionsSql(library, readOverrides()))
+  assert.equal(migration('0015_correct_exercise_text.sql'), correctionsSql(library, readOverrides(), requirements))
 })

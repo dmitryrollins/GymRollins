@@ -127,6 +127,7 @@ test('bodyweight work that needs gear with no kind stays unmapped', () => {
 test('bodyweight work names the bench, bars or wheel it needs', () => {
   const bodyweightGroups = name => groups(name, 'body weight')
   assert.deepEqual(bodyweightGroups('incline close-grip push-up'), [FLAT_BENCH])
+  assert.deepEqual(bodyweightGroups('incline reverse grip push-up'), [['power-rack', 'smith-machine']], 'a low bar')
   assert.deepEqual(bodyweightGroups('bodyweight incline side plank'), [FLAT_BENCH])
   assert.deepEqual(bodyweightGroups('seated leg raise'), [FLAT_BENCH])
   assert.deepEqual(bodyweightGroups('body-up'), [FLAT_BENCH])

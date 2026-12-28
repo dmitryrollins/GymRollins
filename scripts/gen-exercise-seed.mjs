@@ -2,11 +2,16 @@
 // exercises.json (bundled in the app) -> the D1 exercise library (server/migrations), so the MCP server can search the
 // same library. `--check` fails when the migrations differ from the JSON.
 //
-// The seed (0003) ran on the server long ago, so it keeps the dataset's own text; 0015 brings our corrections from
-// exercise-text-overrides.json. Once 0015 has run on the server too, a new correction needs a migration of its own.
+// The seed (0003) ran on the server long ago, so it keeps the dataset's own text. 0015 brings our corrections: the
+// steps in exercise-text-overrides.json and the equipment requirements that gen-equipment-seed.mjs lists.
+//
+// FREEZE 0015 ONCE IT IS DEPLOYED. The server runs a migration once, so a change to 0015 after that never arrives.
+// From then on this script must not write 0015 any more: keep the file as it was deployed, and put later corrections
+// into a new migration with the next free number.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { readOverrides, undoOverrides } from './build-exercise-library.mjs'
+import { requirementCorrectionsSql } from './gen-equipment-seed.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const migration = name => resolve(root, 'server/migrations', name)
@@ -27,24 +32,28 @@ export function seedSql(library, overrides) {
   return `${header} ${credit}\n${statements.join('\n')}\n`
 }
 
-/** The corrected instructions, for a server that was seeded with the original ones. */
-export function correctionsSql(library, overrides) {
+/** The corrected instructions and requirements, for a server that was seeded with the original ones. */
+export function correctionsSql(library, overrides, requirements) {
   const updates = library.filter(e => overrides[e.id])
     .map(e => `UPDATE exercises SET st = ${json(e.st)} WHERE id = ${q(e.id)};`)
   return `${header} ${credit}\n-- Instructions we corrected (scripts/exercise-text-overrides.json).\n${updates.join('\n')}\n`
+    + `-- Equipment requirements we corrected (scripts/gen-equipment-seed.mjs).\n${requirementCorrectionsSql(requirements)}\n`
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const library = JSON.parse(readFileSync(resolve(root, 'ios/GymRollins/Resources/exercises.json'), 'utf8'))
+  const resource = name => JSON.parse(readFileSync(resolve(root, 'ios/GymRollins/Resources', name), 'utf8'))
+  const library = resource('exercises.json')
+  const { requirements } = resource('equipment-requirements.json')
   const overrides = readOverrides()
   const outputs = {
     [migration('0003_seed_exercises.sql')]: seedSql(library, overrides),
-    [migration('0015_correct_exercise_text.sql')]: correctionsSql(library, overrides),
+    [migration('0015_correct_exercise_text.sql')]: correctionsSql(library, overrides, requirements),
   }
   for (const [file, sql] of Object.entries(outputs)) {
     if (!process.argv.includes('--check')) writeFileSync(file, sql)
     else if (readFileSync(file, 'utf8') !== sql) {
-      console.error(`Out of date: ${file}. Run scripts/gen-exercise-seed.mjs`)
+      console.error(`Out of date: ${file}. Run scripts/gen-exercise-seed.mjs, unless this migration is deployed already: then it `
+        + 'must stay as it is, and the change needs a new migration')
       process.exit(1)
     }
   }
