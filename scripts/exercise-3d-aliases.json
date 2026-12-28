@@ -23,7 +23,7 @@
   "0597": { "clip": "machine-hip-abduction", "why": "seated with a backrest, both legs pushed apart; upstream leaves out \"seated\"" },
   "0598": { "clip": "machine-hip-adduction", "why": "seated with a backrest, both legs pressed together; upstream leaves out \"seated\"" },
   "0599": { "clip": "seated-leg-curl", "why": "seated leg curl machine, both legs; upstream's name states no equipment" },
-  "0603": { "clip": "selectorized-overhead-press-machine", "why": "seated against a backrest, overhand grip, both arms; upstream names the weight stack" },
+  "0603": { "clip": "selectorized-overhead-press-machine", "why": "seated against a backrest, both arms; upstream names the weight stack" },
   "0739": { "clip": "machine-leg-press", "why": "the clip's machine is a 45 degree sled, pressed with both legs" },
   "0814": { "clip": "bench-dips", "why": "our instructions are the dip with the hands on the edge of a bench behind the body" },
   "0860": { "clip": "cable-tricep-kickback", "why": "one arm, bent over, forearm extended back; not upstream's \"Cable Kickback\", which kicks a leg back for the glutes" },
