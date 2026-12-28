@@ -83,7 +83,7 @@ final class Exercise3DLiveUITests: XCTestCase {
         playPause.tap()
 
         app.buttons["exercise.3d.form.flare"].tap()
-        XCTAssertEqual(body.label, "Barbell Bench Press, Elbows flare out")
+        XCTAssertEqual(body.label, "Barbell Bench Press, Mistake: Elbows flare out")
         capture("mistake", after: 2)
         app.buttons["exercise.3d.form.right"].tap()
         XCTAssertEqual(body.label, "Barbell Bench Press, Right form")

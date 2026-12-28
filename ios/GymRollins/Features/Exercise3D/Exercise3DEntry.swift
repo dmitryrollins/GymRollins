@@ -10,6 +10,9 @@ struct Exercise3DEntry: Codable, Equatable, Sendable {
 
     struct Mistake: Codable, Equatable, Sendable, Identifiable {
         let id, region, label: String
+
+        /// For VoiceOver. On screen the colour says that it is a mistake.
+        var spokenLabel: String { "Mistake: \(label)" }
     }
 
     let id, name: String

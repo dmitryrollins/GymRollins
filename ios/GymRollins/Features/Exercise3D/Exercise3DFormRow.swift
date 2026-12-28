@@ -14,9 +14,10 @@ struct Exercise3DFormRow: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    chip("Right form", id: nil, text: Theme.success, fill: Theme.successFill)
+                    chip("Right form", spoken: "Right form", id: nil, text: Theme.success, fill: Theme.successFill)
                     ForEach(mistakes) { mistake in
-                        chip(mistake.label, id: mistake.id, text: Theme.onAccent, fill: Theme.primaryFill)
+                        chip(mistake.label, spoken: mistake.spokenLabel, id: mistake.id, text: Theme.onAccent,
+                             fill: Theme.primaryFill)
                     }
                 }
             }
@@ -31,7 +32,7 @@ struct Exercise3DFormRow: View {
     }
 
     /// `text` and `fill` are the colours when selected.
-    private func chip(_ label: String, id: String?, text: Color, fill: Color) -> some View {
+    private func chip(_ label: String, spoken: String, id: String?, text: Color, fill: Color) -> some View {
         let isSelected = id == selected
         return Button { onChoose(id) } label: {
             Text(label)
@@ -43,6 +44,7 @@ struct Exercise3DFormRow: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("exercise.3d.form.\(id ?? Self.rightId)")
         .id(id ?? Self.rightId)

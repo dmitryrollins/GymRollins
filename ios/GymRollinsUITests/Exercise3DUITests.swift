@@ -18,8 +18,8 @@ final class Exercise3DUITests: XCTestCase {
         XCTAssertTrue(app.buttons["exercise.3d.switch.three"].isSelected)
         XCTAssertFalse(app.buttons["exercise.3d.switch.photos"].isSelected)
         XCTAssertTrue(app.buttons["exercise.3d.form.right"].isSelected)
-        XCTAssertEqual(app.buttons["exercise.3d.form.flare"].label, "Elbows flare out")
-        XCTAssertEqual(app.buttons["exercise.3d.form.path"].label, "Bar path drifts")
+        XCTAssertEqual(app.buttons["exercise.3d.form.flare"].label, "Mistake: Elbows flare out")
+        XCTAssertEqual(app.buttons["exercise.3d.form.path"].label, "Mistake: Bar path drifts")
         XCTAssertFalse(app.images["exercise.photo"].exists, "the page at the back isn't read out")
         for id in ["switch.three", "switch.photos", "playPause", "form.right", "form.flare"] {
             XCTAssertGreaterThanOrEqual(app.buttons["exercise.3d.\(id)"].frame.height, 43.5, id)
@@ -83,7 +83,7 @@ final class Exercise3DUITests: XCTestCase {
 
         app.buttons["exercise.3d.form.flare"].tap()
         XCTAssertTrue(body.waitForExistence(timeout: 5))
-        XCTAssertEqual(body.label, "Barbell Bench Press, Elbows flare out")
+        XCTAssertEqual(body.label, "Barbell Bench Press, Mistake: Elbows flare out")
         XCTAssertTrue(app.buttons["exercise.3d.form.flare"].isSelected)
         XCTAssertFalse(app.buttons["exercise.3d.form.right"].isSelected)
     }

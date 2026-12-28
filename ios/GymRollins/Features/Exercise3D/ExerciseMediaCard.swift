@@ -128,7 +128,7 @@ struct ExerciseMediaCard: View {
     }
 
     private func formName(_ entry: Exercise3DEntry) -> String {
-        entry.mistakes.first { $0.id == model.mistakeId }?.label ?? "Right form"
+        entry.mistakes.first { $0.id == model.mistakeId }?.spokenLabel ?? "Right form"
     }
 
     @ViewBuilder
