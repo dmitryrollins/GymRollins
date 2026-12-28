@@ -249,6 +249,35 @@ final class Stub3DURLProtocol: URLProtocol {
         #expect(store.readyFolder(for: "bench") != nil)
     }
 
+    /// The size is right, so only the hash can tell.
+    @Test(arguments: [bench, skin, benchClip]) func aDamagedFileIsDownloadedAgain(_ damaged: String) async throws {
+        Self.serveAll()
+        let store = try makeStore()
+        try await store.prepare("bench", network: .any)
+        try Data(count: Self.fileSize).write(to: folder.appending(path: damaged))
+        #expect(store.readyFolder(for: "bench") != nil)
+
+        await store.removeDamagedFiles(of: "bench")
+        for path in [Self.skin, Self.bench, Self.benchClip] { #expect(isStored(path) == (path != damaged), "\(path)") }
+        #expect(store.readyFolder(for: "bench") == nil)
+        Stub3DURLProtocol.forget()
+        let ready = try await store.prepare("bench", network: .any)
+        #expect(Stub3DURLProtocol.paths == [damaged])
+        #expect(try Data(contentsOf: ready.appending(path: damaged)) == Self.body(damaged))
+    }
+
+    /// The player can fail for other reasons too.
+    @Test func goodFilesStayAfterAPlayerError() async throws {
+        Self.serveAll()
+        let store = try makeStore()
+        try await store.prepare("bench", network: .any)
+        try await store.prepare("squat", network: .any)
+        await store.removeDamagedFiles(of: "bench")
+        await store.removeDamagedFiles(of: "yoga")
+        #expect(store.readyFolder(for: "bench") != nil)
+        #expect(store.readyFolder(for: "squat") != nil)
+    }
+
     // MARK: Sharing a download
 
     @Test func twoExercisesShareOneBodyDownload() async throws {

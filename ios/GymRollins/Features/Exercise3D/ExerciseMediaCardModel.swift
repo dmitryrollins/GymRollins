@@ -35,6 +35,8 @@ final class ExerciseMediaCardModel {
     @ObservationIgnored private let defaults: UserDefaults
     /// The player had an error. Not tried again on this screen, or the card would grow and shrink on every return.
     @ObservationIgnored private var playerHasFailed = false
+    /// The check of the files after the player failed, for tests to wait for.
+    @ObservationIgnored private(set) var fileCheck: Task<Void, Never>?
 
     init(source: (any Exercise3DSource)?, exerciseId: String, hasPhotos: Bool, startsPaused: Bool,
          defaults: UserDefaults) {
@@ -80,6 +82,8 @@ final class ExerciseMediaCardModel {
 
     func playerFailed() {
         playerHasFailed = true
+        // A damaged file of the right size looks fine until its hash is taken. The next visit downloads it again.
+        if let source { fileCheck = Task { [exerciseId] in await source.removeDamagedFiles(of: exerciseId) } }
         resize { phase = .photo }
     }
 

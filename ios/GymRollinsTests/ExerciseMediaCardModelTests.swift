@@ -12,6 +12,7 @@ import Testing
         nonisolated let isReady: Bool
         private let downloads: Bool
         private(set) var prepared: [String] = []
+        private(set) var checked: [String] = []
 
         init(isReady: Bool = true, downloads: Bool = true) {
             self.isReady = isReady
@@ -35,6 +36,7 @@ import Testing
         }
 
         func keep(_ exerciseIds: Set<String>) async {}
+        func removeDamagedFiles(of exerciseId: String) async { checked.append(exerciseId) }
         func usedBytes() async -> Int { 0 }
         func removeAll() async throws {}
     }
@@ -101,6 +103,15 @@ import Testing
         // The screen loads again when the user comes back to it: the card must not grow and shrink each time.
         await model.load()
         #expect(model.phase == .photo)
+    }
+
+    /// Damaged files would fail on every later visit too.
+    @Test func aFailingPlayerHasItsFilesChecked() async {
+        let source = FakeSource()
+        let model = model(source)
+        model.playerFailed()
+        await model.fileCheck?.value
+        #expect(await source.checked == ["0025"])
     }
 
     @Test func withoutA3DVersionNothingChanges() async {

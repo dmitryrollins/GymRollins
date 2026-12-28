@@ -134,6 +134,7 @@ import Testing
         }
 
         func keep(_ exerciseIds: Set<String>) async { events.append(.keep(exerciseIds)) }
+        func removeDamagedFiles(of exerciseId: String) async {}
         func usedBytes() async -> Int { 0 }
         func removeAll() async throws {
             events.append(.removeAll)

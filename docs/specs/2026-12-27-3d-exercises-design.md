@@ -159,7 +159,8 @@ SHA-256. The script reads each clip's header to find its body and equipment.
   upstream folder layout the player reads, in Application Support and excluded from backup, because the system may
   empty Caches at any time and that would break the no-signal goal.
 - Https only, through `PhotoURLPolicy`. Each file's size and SHA-256 are checked before it is moved into place.
-  An exercise plays only when all its files are present.
+  An exercise plays only when all its files are present. When the player fails on an exercise, its files are checked
+  again and the damaged ones deleted, so the next visit downloads them again.
 - Files are grouped by commit. When an app update pins a new commit, the old folder is deleted.
 - Limit: 200 MB. Over it, the least recently used exercises outside the coming week go first. Shared files go only when
   no kept exercise needs them.

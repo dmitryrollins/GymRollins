@@ -29,6 +29,9 @@ protocol Exercise3DSource: Sendable {
     func prepare(_ exerciseId: String, network: Exercise3DNetwork) async throws -> URL
     /// The coming week's exercises, which are never evicted. Also deletes the files of other upstream commits.
     func keep(_ exerciseIds: Set<String>) async
+    /// After the player failed on an exercise: checks its files again and deletes the damaged ones, so the next
+    /// `prepare` downloads them.
+    func removeDamagedFiles(of exerciseId: String) async
     func usedBytes() async -> Int
     /// Deletes every download. A `prepare` in progress ends with `CancellationError`; one that starts later downloads
     /// again. Fetching ahead may be waiting to start its next one, so the app removes through
@@ -95,7 +98,7 @@ actor Exercise3DStore: Exercise3DSource {
         return folder
     }
 
-    /// There with the right size. The hash was checked when the file was written.
+    /// There with the right size. The hash was checked when the file was written, and is again if the player fails.
     private nonisolated func isPresent(_ path: String) -> Bool {
         let attributes = try? FileManager.default.attributesOfItem(atPath: diskPath(path))
         return attributes?[.size] as? Int == manifest.files[path]?.size
@@ -217,6 +220,20 @@ actor Exercise3DStore: Exercise3DSource {
         kept = exerciseIds
         deleteOtherCommits()
         evictIfNeeded()
+    }
+
+    func removeDamagedFiles(of exerciseId: String) {
+        // One of the wrong size already counts as missing, and is replaced.
+        for path in manifest.exercises[exerciseId]?.files ?? [] where isPresent(path) {
+            let file = folder.appending(path: path)
+            guard let expected = manifest.files[path], (try? Self.matches(file, expected)) != true else { continue }
+            do {
+                try FileManager.default.removeItem(at: file)
+                MediaLog.log.error("Damaged 3D file \(path, privacy: .public) deleted")
+            } catch {
+                MediaLog.log.error("Damaged 3D file \(path, privacy: .public) not deleted: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     func usedBytes() -> Int { Self.sizes(in: root).values.reduce(0, +) }

@@ -51,6 +51,7 @@ actor Stub3DSource: Exercise3DSource {
     }
 
     func keep(_ exerciseIds: Set<String>) async {}
+    func removeDamagedFiles(of exerciseId: String) async {}
     func usedBytes() -> Int { bytes }
     func removeAll() { bytes = 0 }
 }
