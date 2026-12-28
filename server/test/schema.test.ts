@@ -21,6 +21,15 @@ describe('the D1 schema', () => {
     expect(bad).toBe(0)
   })
 
+  it('corrects instructions of the seeded library (migration 0015)', async () => {
+    const steps = async (id: string) => JSON.parse(
+      (await env.DB.prepare('SELECT st FROM exercises WHERE id = ?1').bind(id).first<{ st: string }>())!.st) as string[]
+    const row = await steps('0861')
+    expect(row).toHaveLength(5)
+    expect(row[1]).toMatch(/^Grasp the V-handle with your palms facing each other/)
+    expect((await steps('0120'))[2]).toMatch(/until your elbows are at shoulder height\.$/)
+  })
+
   it('enforces foreign keys', async () => {
     expect(await env.DB.prepare('PRAGMA foreign_keys').first()).toEqual({ foreign_keys: 1 })
   })

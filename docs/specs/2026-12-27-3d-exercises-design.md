@@ -27,7 +27,8 @@ exercise and between sets.
 
 - 3D in list rows, the logging screen's hero, the Watch app, widgets or the Live Activity. Those keep photos.
 - A female body or a body setting. The male body matches the current photos.
-- New exercises in our library from their catalogue, or changes to our muscles, instructions or MCP tools.
+- New exercises in our library from their catalogue, or changes to our muscles or MCP tools. Our instructions change
+  only where they contradict the exercise itself (`scripts/exercise-text-overrides.json`).
 - Hosting the files ourselves, or any server change.
 - Deciding whether to keep generating our own AI photos. That stays an open owner decision.
 

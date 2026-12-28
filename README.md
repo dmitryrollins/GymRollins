@@ -174,7 +174,7 @@ owner deploys the Worker, its https `API_URL` (see `docs/cloudflare-checklist.md
 | Strength-standards builder (OpenPowerlifting CSV → `Resources/strength-standards.json` + the server's copy in `server/src/shared/`; regenerate: `docs/licenses/openpowerlifting.md`) | `node --test scripts/build-strength-standards.test.mjs` |
 | Photo prompts + Gemini photo generator (mocked fetch, no API calls; how to run it: `docs/media/README.md`) | `node --test scripts/build-photo-prompts.test.mjs scripts/generate-photos.test.mjs` |
 | Photo uploader (a fake Worker and a fake wrangler; no network) | `node --test scripts/upload-photos.test.mjs` |
-| Seed generators (the D1 seeds match the bundled JSON) | `node --test scripts/gen-equipment-seed.test.mjs && node scripts/gen-equipment-seed.mjs --check && node scripts/gen-exercise-seed.mjs --check` |
+| Seed generators (the D1 seeds match the bundled JSON) | `node --test scripts/gen-equipment-seed.test.mjs scripts/build-exercise-library.test.mjs && node scripts/gen-equipment-seed.mjs --check && node scripts/gen-exercise-seed.mjs --check` |
 | Store comparison for the server-move check | `node --test scripts/compare-stores.test.mjs` |
 | GymSync integration tests on a throwaway local Worker (port 8788, its own state, removed afterwards); verifies account deletion leaves no rows | `scripts/test-sync-integration.sh` |
 | Shared gyms E2E: two users, photo rules, and a check that "This phone only" stays off the server, on a throwaway Worker | `scripts/test-gym-e2e.sh` |

@@ -7,15 +7,19 @@
 - What GymRollins uses: from `data/exercises.json`, each exercise's id, name, body part, equipment, target, muscle
   group, secondary muscles and English instruction steps. That's 1324 exercises in
   `ios/GymRollins/Resources/exercises.json`, built by `scripts/build-exercise-library.mjs`. The server's exercise
-  seed (`server/migrations/0003_seed_exercises.sql`) is generated from that file by `scripts/gen-exercise-seed.mjs`.
+  seed (`server/migrations/0003_seed_exercises.sql`, the dataset's own text) and our corrections to it
+  (`0015_correct_exercise_text.sql`) are generated from that file by `scripts/gen-exercise-seed.mjs`.
 - Modifications: keys are shortened (`n`, `bp`, `eq`, `tg`, `mg`, `sm`, `st`); only the English instructions are
-  kept; a broken degree sign (`в°`) is fixed and text is trimmed.
+  kept; a broken degree sign (`в°`) is fixed and text is trimmed. Instructions that contradict the exercise
+  are corrected by us: 28 steps of 16 exercises, each with the original text and the reason in
+  `scripts/exercise-text-overrides.json`.
 - Never used: the `images/` and `videos/` media, which are © Gym visual and outside the MIT license. The same goes for
   the `image`, `gif_url`, `media_id` and `attribution` fields that point to that media. Exercise photos come from
   free-exercise-db and wger (`free-exercise-db.md`, `wger.md`).
 - Attribution: Settings → Credits (`ios/GymRollins/Resources/CREDITS.md`), `exercises-dataset-LICENSE.txt` in the
   app bundle, and this file.
-- Checked 2026-11-13: rebuilding from the pinned commit gives a byte-for-byte copy of the bundled `exercises.json`.
+- Checked 2026-12-27: rebuilding from the pinned commit, with our corrections, gives a byte-for-byte copy of the
+  bundled `exercises.json`. Without them the only differences are the corrected steps.
   None of it comes from openGym, which also uses this dataset.
 
 Regenerate: `node scripts/build-exercise-library.mjs`, then `node scripts/map-exercise-photos.mjs` and

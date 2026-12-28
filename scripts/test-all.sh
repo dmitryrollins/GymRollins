@@ -54,6 +54,9 @@ node --test "$ROOT/scripts/build-strength-standards.test.mjs"
 echo "==> Exercise photo uploader (node test, fake Worker and wrangler)"
 node --test "$ROOT/scripts/upload-photos.test.mjs"
 
+echo "==> Corrections to the exercise text (node test)"
+node --test "$ROOT/scripts/build-exercise-library.test.mjs"
+
 echo "==> Seed generators (node test; drift against the D1 migrations)"
 node --test "$ROOT/scripts/gen-equipment-seed.test.mjs"
 node "$ROOT/scripts/gen-equipment-seed.mjs" --check

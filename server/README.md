@@ -39,7 +39,8 @@ Schema:
   `npm run gen:oauth-schema`.
 - `0002_app_schema.sql` is the app's schema in SQLite.
 - The two seeds, `0003` and `0004`, come from `scripts/gen-exercise-seed.mjs` and `scripts/gen-equipment-seed.mjs` at
-  the repo root. `--check` there catches drift.
+  the repo root. `--check` there catches drift. `0015_correct_exercise_text.sql`, from the first script too, corrects
+  instructions in the seeded library (`scripts/exercise-text-overrides.json`).
 - `0005_gyms_photos.sql` adds the catalogue's fold keys and the private caps (triggers).
 - `0010_account_caps.sql` caps what one account stores, deleted rows included: triggers, with the counts in
   `account_rows`; the workout save moves the counts of logged exercises and sets itself (`src/sync/workouts.ts`). The
