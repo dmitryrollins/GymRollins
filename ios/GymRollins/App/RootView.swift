@@ -67,6 +67,7 @@ struct RootView: View {
                 UserNotificationRestNotifier.clearDelivered()
                 Task { await env.syncHealth() }
                 Task { await env.runShareOutbox() }
+                Task { await env.exercise3DFetchAhead?.resume() }
             }
         }
     }

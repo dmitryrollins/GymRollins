@@ -89,7 +89,7 @@ import Testing
         private(set) var events: [Event] = []
         private(set) var mostAtOnce = 0
         private var atOnce = 0
-        private let failures: [String: any Error]
+        private var failures: [String: any Error]
         private let ignoresCancellation: Bool
         private let removalFails: Bool
         private var held: Set<String>
@@ -106,6 +106,8 @@ import Testing
         var prepared: [String] {
             events.compactMap { if case .prepare(let id, _) = $0 { id } else { nil } }
         }
+
+        func endFailures() { failures = [:] }
 
         func release() {
             held = []
@@ -285,6 +287,106 @@ import Testing
         #expect(try env.todaysPlan().plan.routineToStart?.id != suggested.id)
     }
 
+    // MARK: Returning to the app
+
+    @MainActor private final class Power {
+        var isLow = true
+    }
+
+    @Test func aRunWithoutWiFiGoesOnAfterAReturn() async {
+        let source = FakeSource(failures: ["b": URLError(.notConnectedToInternet)])
+        let ahead = fetchAhead(source, ["a", "b", "c"])
+        await ahead.run()
+        #expect(await source.prepared == ["a", "b"])
+        await source.endFailures()
+        await ahead.resume()
+        #expect(await source.prepared == ["a", "b", "a", "b", "c"])
+        await ahead.resume()
+        #expect(await source.prepared.count == 5, "this run was complete")
+    }
+
+    @Test func aRunInLowPowerModeGoesOnAfterAReturn() async {
+        let source = FakeSource()
+        let power = Power()
+        let ahead = Exercise3DFetchAhead(source: source, planned: { ["a", "b"] }, lowPower: { power.isLow },
+                                         pause: .zero)
+        await ahead.run()
+        #expect(await source.prepared.isEmpty)
+        power.isLow = false
+        await ahead.resume()
+        #expect(await source.prepared == ["a", "b"])
+    }
+
+    /// A file that is bad for good must not be downloaded again on every return.
+    @Test(arguments: [nil, Exercise3DError.wrongContent("clips/a.bin"), .badResponse(404)])
+    func aCompleteRunIsNotRepeated(_ badFile: Exercise3DError?) async {
+        let source = FakeSource(failures: badFile.map { ["a": $0] } ?? [:])
+        let ahead = fetchAhead(source, ["a", "b"])
+        await ahead.run()
+        await ahead.resume()
+        #expect(await source.events == [.keep(["a", "b"]), .prepare("a", .unmeteredOnly), .prepare("b", .unmeteredOnly)])
+    }
+
+    /// The first run belongs to the launch, which starts it itself.
+    @Test func aReturnBeforeTheFirstRunStartsNothing() async {
+        let source = FakeSource()
+        await fetchAhead(source, ["a"]).resume()
+        #expect(await source.events.isEmpty)
+    }
+
+    @Test func aReturnLeavesARunInProgressAlone() async throws {
+        let source = FakeSource(holding: ["a"])
+        let ahead = fetchAhead(source, ["a", "b"])
+        let run = Task { await ahead.run() }
+        try await wait("the run downloads") { await source.prepared == ["a"] }
+        let back = Task { await ahead.resume() }
+        try await Task.sleep(for: .milliseconds(50))
+        await source.release()
+        await run.value
+        await back.value
+        #expect(await source.events == [.keep(["a", "b"]), .prepare("a", .unmeteredOnly), .prepare("b", .unmeteredOnly)])
+    }
+
+    /// A download the system cut off in the background reports it only once the app is back.
+    @Test func aRunThatFailsJustAfterTheReturnIsTriedOnceMore() async throws {
+        let source = FakeSource(failures: ["b": URLError(.networkConnectionLost)], holding: ["b"])
+        let ahead = fetchAhead(source, ["a", "b"])
+        let run = Task { await ahead.run() }
+        try await wait("the run downloads") { await source.prepared == ["a", "b"] }
+        let returns = [Task { await ahead.resume() }, Task { await ahead.resume() }]
+        try await Task.sleep(for: .milliseconds(50))
+        await source.release()
+        await run.value
+        for back in returns { await back.value }
+        #expect(await source.prepared == ["a", "b", "a", "b"], "one attempt, also after two returns")
+        #expect(await source.mostAtOnce == 1)
+    }
+
+    @Test func aStoppedRunIsNotRepeated() async throws {
+        let source = FakeSource(holding: ["a"])
+        let ahead = fetchAhead(source, ["a", "b"])
+        let run = Task { await ahead.run() }
+        try await wait("the run downloads") { await source.prepared == ["a"] }
+        ahead.stop()
+        let back = Task { await ahead.resume() }
+        await source.release()
+        await run.value
+        await back.value
+        await ahead.resume()
+        #expect(await source.prepared == ["a"])
+    }
+
+    /// The downloads were removed hours after a run without Wi-Fi.
+    @Test func aStopAfterAFailedRunEndsTheRetries() async {
+        let source = FakeSource(failures: ["a": URLError(.notConnectedToInternet)])
+        let ahead = fetchAhead(source, ["a"])
+        await ahead.run()
+        ahead.stop()
+        await source.endFailures()
+        await ahead.resume()
+        #expect(await source.prepared == ["a"])
+    }
+
     // MARK: Removing the downloads
 
     @Test func stoppingDuringThePauseDownloadsNothing() async throws {
@@ -328,6 +430,8 @@ import Testing
         if erasing { try env.eraseAllLocalData() } else { try await env.remove3DDownloads() }
         await run.value
         try await wait("the downloads are removed") { await source.events.last == .removeAll }
+        await env.exercise3DFetchAhead?.resume()
+        #expect(await source.events.last == .removeAll, "returning to the app doesn't undo the removal")
         #expect(await source.prepared.isEmpty)
     }
 

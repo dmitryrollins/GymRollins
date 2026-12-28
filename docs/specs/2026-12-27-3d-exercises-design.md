@@ -172,7 +172,13 @@ SHA-256. The script reads each clip's header to find its body and equipment.
   one exercise at a time, nearest day first.
 - Only on an unmetered connection, never in Low Data Mode or Low Power Mode. Opening an exercise downloads it on any
   connection.
-- Failures are silent and retried at the next launch.
+- Failures are silent. A run that stopped before the end of its list (no Wi-Fi, Low Power Mode, a lost connection) runs
+  again when the user returns to the app: one attempt per return, and never two runs at once. If a run is still going,
+  the return waits to see how it ends.
+- A single file that can't be fetched or fails its check doesn't stop the run. It is tried again at the next launch, on
+  a new day, after a plan change, or when the exercise is opened.
+- Removing the downloads ends the run, and returning to the app doesn't bring them back. The next launch, new day or
+  plan change fetches the week again.
 - Changes to a later date raise no change signal in the app today, so one has to be added.
 
 ## Credits, licences and privacy

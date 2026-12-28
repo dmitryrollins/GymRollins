@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// Downloads the coming week's 3D exercises while the phone is on Wi-Fi, so they play in a gym without signal. Nothing
-/// on screen waits for it and nothing reports a failure: the next run tries again.
+/// on screen waits for it and nothing reports a failure. What stopped a run early may be over when the user comes back
+/// to the app, so `resume` tries again.
 @MainActor
 @Observable
 final class Exercise3DFetchAhead {
@@ -15,6 +16,8 @@ final class Exercise3DFetchAhead {
     private(set) var runsEnded = 0
     /// What the latest run was for.
     @ObservationIgnored private var lastWeek: [String]?
+    /// The latest run is still going or ended before its last exercise, and nobody stopped it.
+    @ObservationIgnored private var isUnfinished = false
 
     /// `planned` is the week's exercises, nearest day first; a run that can't read them does nothing. `pause` is how
     /// long the downloads wait: the launch goes first, and a burst of plan edits ends in one run.
@@ -29,6 +32,7 @@ final class Exercise3DFetchAhead {
     /// Keeps the week's exercises and downloads what is missing. A new run replaces the one in progress.
     func run() async {
         let previous = current
+        isUnfinished = true
         previous?.cancel()
         let task = Task {
             let ids = await keepWeek()
@@ -49,8 +53,22 @@ final class Exercise3DFetchAhead {
         await run()
     }
 
-    /// Ends the run in progress, also during its pause or between two exercises. The next `run` starts as usual.
-    func stop() { current?.cancel() }
+    /// When the user comes back to the app: tries again if the latest run ended early, for lack of Wi-Fi for example.
+    /// Waits for a run in progress first, because a download that was cut off in the background fails only now. Several
+    /// returns during one run lead to one new run.
+    func resume() async {
+        let latest = current
+        await latest?.value
+        guard isUnfinished, current == latest else { return }
+        await run()
+    }
+
+    /// Ends the run in progress, also during its pause or between two exercises. The next `run` starts as usual, but
+    /// `resume` doesn't start one: the downloads are being removed, and coming back to the app must not undo that.
+    func stop() {
+        isUnfinished = false
+        current?.cancel()
+    }
 
     private func weekIds() throws -> [String] { try planned().filter { source.entry(for: $0) != nil } }
 
@@ -82,5 +100,8 @@ final class Exercise3DFetchAhead {
                 MediaLog.log.error("3D exercise \(id, privacy: .public) not fetched ahead: \(error.localizedDescription, privacy: .public)")
             }
         }
+        // Also with a bad file on the way: trying that one on every return would download it over and over. A replaced
+        // run may get here on its last file, and must not speak for the new one.
+        if !Task.isCancelled { isUnfinished = false }
     }
 }
