@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import {
-  COMMIT, buildManifest, buildMatches, checkWatched, filesFor, readClipHeader, upstreamEquipment,
+  COMMIT, buildManifest, buildMatches, checkWatched, filesFor, readClipHeader, review, upstreamEquipment,
 } from './map-3d-exercises.mjs'
 
 const ours = (id, n, eq) => ({ id, n, eq, bp: 'chest' })
@@ -86,8 +86,9 @@ test('buildMatches: "banded" names a band, but not next to other equipment', () 
 test('checkWatched accepts verdicts for library exercises, matched or not', () => {
   const record = (verdict, note) => ({ clip: 'press', verdict, note })
   checkWatched({ commit: COMMIT, matches: {} }, [])
-  checkWatched({ commit: COMMIT, matches: { 1: record('ok', ''), 2: record('wrong', 'grip'), 3: record('doubtful', 'bench angle') } },
-    [ours('1', 'a', 'cable'), ours('2', 'b', 'cable'), ours('3', 'c', 'cable')])
+  checkWatched({ commit: COMMIT, matches: { 1: record('ok', ''), 2: record('wrong', 'grip'), 3: record('doubtful', 'bench angle'),
+    4: record('accepted', 'the bench is a little lower') } },
+    ['1', '2', '3', '4'].map(id => ours(id, id, 'cable')))
 })
 
 test('checkWatched refuses an unknown verdict, an unknown exercise and a missing note', () => {
@@ -96,7 +97,7 @@ test('checkWatched refuses an unknown verdict, an unknown exercise and a missing
   assert.throws(check('1', { verdict: 'OK', note: '' }), /1: unknown verdict "OK"/)
   assert.throws(check('1', { note: '' }), /1: unknown verdict/)
   assert.throws(check('42', { verdict: 'ok', note: '' }), /42: not in the library/)
-  for (const verdict of ['doubtful', 'wrong']) for (const note of [undefined, '', '  ']) {
+  for (const verdict of ['accepted', 'doubtful', 'wrong']) for (const note of [undefined, '', '  ']) {
     assert.throws(check('1', { verdict, note }), /1: .*needs a note/)
   }
 })
@@ -158,10 +159,34 @@ test('buildManifest writes the entry, the file list and each file\'s size and ha
   assert.deepEqual(out.files['rigs/body-male.bin'], { size: 9, sha256: sha(files['rigs/body-male.bin']) })
 })
 
-test('buildManifest ships only matches watched as ok, for this clip, at this commit', async () => {
+test('buildManifest ships a match accepted in review like one watched as ok', async () => {
+  const accepted = await buildManifest(matched, watched('accepted'), catalog, data().readFile)
+  assert.deepEqual(accepted, await buildManifest(matched, watched('ok'), catalog, data().readFile))
+  assert.deepEqual(Object.keys(accepted.exercises), ['1'])
+})
+
+test('review tells an accepted match from an ok one and shows its note', () => {
+  const library = [ours('1', 'press', 'cable'), ours('2', 'row', 'cable'), ours('3', 'curl', 'cable')]
+  const clips = ['press', 'row', 'curl'].map(id => theirs(id, id))
+  const mapping = { matches: new Map(clips.map((c, i) => [`${i + 1}`, { clip: c.id, how: 'auto' }])), vetoes: [], ambiguous: [] }
+  const doc = review(library, clips, mapping, { commit: COMMIT, matches: {
+    1: { clip: 'press', verdict: 'ok', note: '' },
+    2: { clip: 'row', verdict: 'accepted', note: 'the stance is longer' },
+    3: { clip: 'curl', verdict: 'doubtful', note: 'another grip' } } })
+  assert.match(doc, /shipping \(watched, and ok or accepted\): \*\*2\*\*/)
+  assert.match(doc, /Watched: ok 1, accepted 1, doubtful 1, wrong 0, not yet watched 0/)
+  const section = title => doc.split(`## ${title}\n`)[1].split('\n## ')[0]
+  assert.match(section('Accepted in review (shipping)'), /\| 2 \| row \|.*\| the stance is longer \|/)
+  assert.doesNotMatch(section('Accepted in review (shipping)'), /another grip/)
+  assert.match(section('Doubtful and wrong (not shipping)'), /\| 3 \| curl \|.*\| doubtful \| another grip \|/)
+  assert.doesNotMatch(section('Doubtful and wrong (not shipping)'), /longer/)
+})
+
+test('buildManifest ships only matches watched as ok or accepted, for this clip, at this commit', async () => {
   const none = async path => assert.fail(`read ${path}`)
   for (const record of [{ commit: COMMIT, matches: {} }, watched('doubtful'), watched('wrong'),
-    watched('ok', 'other'), watched('ok', 'press', 'a'.repeat(40))]) {
+    watched('ok', 'other'), watched('ok', 'press', 'a'.repeat(40)),
+    watched('accepted', 'other'), watched('accepted', 'press', 'a'.repeat(40))]) {
     const out = await buildManifest(matched, record, catalog, none)
     assert.deepEqual(out.exercises, {})
     assert.deepEqual(out.files, {})

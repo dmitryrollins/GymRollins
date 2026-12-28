@@ -125,6 +125,8 @@ A build-time script, `scripts/map-3d-exercises.mjs`, follows `scripts/map-exerci
   none ("Lat Pulldown", "Reverse Crunch") never matches automatically, except to a body-weight exercise. Otherwise it
   needs an alias: "cable reverse crunch" is not "Reverse Crunch".
 - Grip, angle, stance and one-arm variants are different movements and are never aliased to each other.
+- A match ships as `ok` when the clip agrees with our name, equipment and instructions. It ships as `accepted` when a
+  review decided to show it although it differs; the note says how. `doubtful` and `wrong` don't ship.
 - It writes a review document, like the photo one, listing every match, veto and uncovered common exercise.
 
 A first count with slightly looser rules matched 121 of 1,324 library exercises, 10 of the 24 sample routine exercises and 29 of

@@ -6,7 +6,8 @@
 //   1. a curated alias in scripts/exercise-3d-aliases.json names the clip, or
 //   2. its normalized name equals exactly ONE clip's name AND the equipment agrees.
 // A `null` alias vetoes. A match ships only after a person has watched that clip and recorded `ok` in
-// scripts/exercise-3d-watched.json, for the same clip at the same upstream commit.
+// scripts/exercise-3d-watched.json, for the same clip at the same upstream commit. `accepted` ships too: the clip
+// differs from our text in the way its note says, and a review decided to show it anyway.
 //
 // Usage: node scripts/map-3d-exercises.mjs [--data <local copy of upstream's data/>]
 //   --data must be a copy of data/ at COMMIT: its catalogue and hashes go into a manifest that names that commit.
@@ -126,7 +127,8 @@ export function filesFor(clipId, header) {
 const sha256 = buffer => createHash('sha256').update(buffer).digest('hex')
 const sorted = object => Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : 1)))
 
-const VERDICTS = ['ok', 'doubtful', 'wrong']
+const SHIPPING = ['ok', 'accepted']
+const VERDICTS = [...SHIPPING, 'doubtful', 'wrong']
 
 /** Throws on a record that a typing mistake would otherwise turn silently into "not watched". An exercise without
  *  a match may keep its record: `wrong` also becomes a veto. */
@@ -141,7 +143,7 @@ export function checkWatched(watched, library) {
   }
 }
 
-/** Only a clip that was watched and judged ok, for this exercise, at this commit, reaches the app. */
+/** What was decided about this clip, for this exercise, at this commit. Null counts as not watched. */
 function verdictOf(watched, id, clipId) {
   const record = watched.matches[id]
   return watched.commit === COMMIT && record?.clip === clipId ? record : null
@@ -162,7 +164,7 @@ export async function buildManifest(matches, watched, catalog, readFile) {
     files[path] = { size: bytes.length, sha256: sha256(bytes) }
     return bytes
   }
-  const shipped = [...matches].filter(([id, m]) => verdictOf(watched, id, m.clip)?.verdict === 'ok')
+  const shipped = [...matches].filter(([id, m]) => SHIPPING.includes(verdictOf(watched, id, m.clip)?.verdict))
   await Promise.all(shipped.map(async ([id, { clip }]) => {
     const found = entries.get(clip)
     if (!found) throw new Error(`Match for ${id}: unknown clip ${clip}`)
@@ -248,16 +250,16 @@ function uncoveredSample(library, matches) {
     list.sort((a, b) => a.n.length - b.n.length || a.n.localeCompare(b.n)).slice(0, PER_BODY_PART)])
 }
 
-function review(library, catalog, { matches, vetoes, ambiguous }, watched) {
+export function review(library, catalog, { matches, vetoes, ambiguous }, watched) {
   const byId = new Map(library.map(e => [e.id, e]))
   const clipName = new Map(catalog.map(e => [e.id, e.name]))
   const verdict = id => verdictOf(watched, id, matches.get(id).clip)?.verdict ?? 'unwatched'
   const ids = [...matches.keys()].sort()
-  const withVerdict = v => ids.filter(id => verdict(id) === v)
+  const withVerdict = (...verdicts) => ids.filter(id => verdicts.includes(verdict(id)))
   const how = h => ids.filter(id => matches.get(id).how === h).length
   const { owner, fitbod } = commonIds()
   const coverage = list => `**${list.filter(id => matches.has(id)).length} / ${list.length}** matched, `
-    + `${list.filter(id => matches.has(id) && verdict(id) === 'ok').length} shipping`
+    + `${list.filter(id => matches.has(id) && SHIPPING.includes(verdict(id))).length} shipping`
   const hit = id => `\`${matches.get(id).clip}\` ${cell(clipName.get(matches.get(id).clip))}`
   const row = id => {
     const e = byId.get(id)
@@ -273,10 +275,10 @@ function review(library, catalog, { matches, vetoes, ambiguous }, watched) {
     '(MIT). Do not edit by hand: change `scripts/exercise-3d-aliases.json` or',
     '`scripts/exercise-3d-watched.json` and re-run.',
     '',
-    `- Library exercises matched: **${matches.size} / ${library.length}**; shipping (watched and ok): **${withVerdict('ok').length}**`,
+    `- Library exercises matched: **${matches.size} / ${library.length}**; shipping (watched, and ok or accepted): **${withVerdict(...SHIPPING).length}**`,
     `  - automatic (exact normalized name + agreeing equipment): ${how('auto')}`,
     `  - curated alias: ${how('alias')}; vetoed by a \`null\` alias: ${vetoes.length}`,
-    `- Watched: ok ${withVerdict('ok').length}, doubtful ${withVerdict('doubtful').length}, wrong ${withVerdict('wrong').length}, not yet watched ${withVerdict('unwatched').length}`,
+    `- Watched: ok ${withVerdict('ok').length}, accepted ${withVerdict('accepted').length}, doubtful ${withVerdict('doubtful').length}, wrong ${withVerdict('wrong').length}, not yet watched ${withVerdict('unwatched').length}`,
     `- Sample routine exercises (\`SampleSeed\`): ${coverage(owner)}`,
     `- Fitbod-import exercises (\`fitbod-aliases.json\`): ${coverage(fitbod)}`,
     `- Ambiguous automatic keys left unmatched: ${ambiguous.length}`,
@@ -290,9 +292,10 @@ function review(library, catalog, { matches, vetoes, ambiguous }, watched) {
     '3. Automatic matches must be unique: if two clips share the key, neither is used.',
     '4. Curated aliases cover the same movement under another name. Grip, angle, stance and one-arm variants are',
     '   different movements and are never aliased to each other. A `null` alias vetoes.',
-    '5. Only a match watched in the upstream web player and judged `ok` against our name, equipment and',
-    '   instructions ships. `doubtful` and `wrong` do not, and neither does a match whose clip or upstream commit',
-    '   changed since it was watched.',
+    '5. Only a match watched in the upstream web player and judged against our name, equipment and instructions',
+    '   ships: `ok` when they agree, `accepted` when they differ in the way the note says and a review decided to',
+    '   show the clip anyway. `doubtful` and `wrong` do not ship, and neither does a match whose clip or upstream',
+    '   commit changed since it was watched.',
     '',
     '## Sample routine exercises',
     '',
@@ -322,11 +325,18 @@ function review(library, catalog, { matches, vetoes, ambiguous }, watched) {
     '|---|---|---|',
     ...vetoes.map(v => `| ${v.id} | ${cell(byId.get(v.id).n)} | ${cell(v.why)} |`),
     '',
+    '## Accepted in review (shipping)',
+    '',
+    '| Id | Library name | 3D clip | Note |',
+    '|---|---|---|---|',
+    ...withVerdict('accepted')
+      .map(id => `| ${id} | ${cell(byId.get(id).n)} | ${hit(id)} | ${cell(watched.matches[id].note)} |`),
+    '',
     '## Doubtful and wrong (not shipping)',
     '',
     '| Id | Library name | 3D clip | Verdict | Note |',
     '|---|---|---|---|---|',
-    ...[...withVerdict('doubtful'), ...withVerdict('wrong')].sort()
+    ...withVerdict('doubtful', 'wrong')
       .map(id => `| ${id} | ${cell(byId.get(id).n)} | ${hit(id)} | ${verdict(id)} | ${cell(watched.matches[id].note)} |`),
     '',
     '## Ambiguous automatic keys (left unmatched)',
