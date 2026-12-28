@@ -191,7 +191,7 @@ session volume; **Reps** total working reps.
 
 ## 8. Data and server (stage 4 only)
 
-- Migration `0015_body_measurements.sql`: table `body_measurements` (`id`, `user_id` cascade, `measured_at`, one nullable
+- Migration `0016_body_measurements.sql`: table `body_measurements` (`id`, `user_id` cascade, `measured_at`, one nullable
   REAL column per site with a CHECK of 10–250 cm, a CHECK that at least one is set, `client_updated_at`, `updated_at`,
   `deleted_at` tombstone), a pull index, and a storage cap counted in its own table with triggers, following
   `0013_health_activities.sql` (the `account_rows` CHECK can't take a new table without a rebuild).
@@ -200,7 +200,7 @@ session volume; **Reps** total working reps.
   `domain-limits.ts`, covered by the drift test.
 - MCP: `get_bodyweight` adds the entries in its window, behind the `body` switch; the tool description says so.
 - Account deletion removes them (cascade), and the wipe-cost note grows by the cap.
-- **Rollout:** with the owner's approval, each step on its own: a D1 bookmark, migration 0015, the Worker deploy. Only then
+- **Rollout:** with the owner's approval, each step on its own: a D1 bookmark, migration 0016, the Worker deploy. Only then
   a build that syncs measurements, asked before upload. Builds 1–12 never call the new route.
 
 ## 9. Stages

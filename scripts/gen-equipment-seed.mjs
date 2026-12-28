@@ -6,6 +6,10 @@
 // The seed (0004) has run on the server and must never change. A requirement that changes in the JSON goes into
 // `seededRequirements` with its old value, and reaches the server through a later migration (0015, written by
 // scripts/gen-exercise-seed.mjs).
+//
+// FREEZE 0015 ONCE IT IS DEPLOYED. The server runs a migration once, so a change to 0015 after that never arrives.
+// From then on `seededRequirements` must not feed 0015 any more: keep the file as it was deployed, and put later
+// corrections into a new migration with the next free number.
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
