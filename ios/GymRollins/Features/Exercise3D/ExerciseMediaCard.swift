@@ -84,7 +84,9 @@ struct ExerciseMediaCard: View {
                 .gesture(sidewaysPan(width: width, isEnabled: model.showsSwitch && model.side == .photos))
                 // Beside the card it lies over the page's margin, and would take the taps there.
                 .allowsHitTesting(!showsThree)
-                .accessibilityHidden(showsThree)
+                // Not `accessibilityHidden(showsThree)`: its `false` would win over the body-part icon, which hides
+                // itself from VoiceOver, and have the symbol's name read out.
+                .accessibilityHidden(true, isEnabled: showsThree)
                 .offset(x: photoOffset(width: width))
             if let entry = model.entry, let folder = model.folder {
                 threePage(entry, folder: folder)
