@@ -5,10 +5,14 @@ Thanks for helping. A few things to know before you open a pull request.
 ## License of your contribution
 
 GymRollins is open source under the AGPLv3, with some files under the GymRollins Commercial License (see
-[LICENSE](../LICENSE)). Before a pull request can be merged you sign the
-[Contributor License Agreement](CLA.md) once: the CLA Assistant bot comments on your first pull request and
-tells you what to reply. The CLA lets the maintainer ship your code in the App Store build and in paid tiers;
-you keep the copyright to your work.
+[LICENSE](../LICENSE)). Before a pull request can be merged, everyone who wrote part of it signs the
+[Contributor License Agreement](CLA.md) once, by posting this sentence as a comment on the pull request, with nothing
+else in the comment:
+
+> I have read the CLA Document and I hereby sign the CLA
+
+The CLA check passes shortly after that. The CLA lets the maintainer ship your code in the App Store build and in
+paid tiers; you keep the copyright to your work.
 
 Do not contribute to files marked `@license Pro` unless asked; changes there fall under the Commercial License.
 

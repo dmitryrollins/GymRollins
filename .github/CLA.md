@@ -45,5 +45,9 @@ trademarks, and license agreements) of which you are personally aware.
 
 # How to sign
 
-Open a pull request. The CLA Assistant bot comments on it; reply with the sentence it asks for. You sign once
-and it covers all your future Contributions.
+Open a pull request, then post this sentence as a comment on it, with nothing else in the comment:
+
+> I have read the CLA Document and I hereby sign the CLA
+
+You sign once and it covers all your future Contributions. Your GitHub username and account id, the time, a link to
+your comment and a link to the text you agreed to are kept in the public `cla-signatures` branch.
