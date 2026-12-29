@@ -143,7 +143,7 @@ function machine(name) {
 }
 
 /** Bodyweight exercises need a bar, dip station, bench, wheel, ball or back-extension bench only when the name says
- *  so. Incline and decline push-ups and planks only raise the hands or feet, so any bench will do. */
+ *  so. Other incline and decline push-ups and planks only raise the hands or feet, so any bench will do. */
 export function bodyweight(name) {
   if (NEEDS_OTHER.test(name)) return { unmapped: 'needs equipment that has no kind' }
   if (NOT_FOR_PICKING.test(name)) return { unmapped: 'mobility or advanced skill' }
@@ -155,6 +155,8 @@ export function bodyweight(name) {
     return { groups: [['pull-up-bar', 'power-rack']] }
   }
   if (/parallel bars/.test(name)) return { groups: [['dip-station']] }
+  // Held underhand, so it needs a low, fixed bar and not the edge of a bench.
+  if (/incline reverse grip push/.test(name)) return { groups: [['power-rack', 'smith-machine']] }
   if (/inverted row/.test(name)) return { groups: [['power-rack', 'smith-machine']] }
   if (/\brow\b/.test(name)) return { unmapped: 'needs equipment that has no kind' }
   if (BALL.test(name)) return { groups: [['stability-ball']] }
@@ -202,7 +204,7 @@ export function buildRequirements(library, kindIds) {
   return { requirements, unmapped }
 }
 
-/** The owner's review file: counts, every machine mapping, every unmapped exercise. */
+/** The review file: counts, every machine mapping, every unmapped exercise. */
 export function review(library, { requirements, unmapped }) {
   const cell = s => String(s).replaceAll('|', '\\|')
   const needs = groups => groups.map(g => g.join(' or ')).join(' + ')

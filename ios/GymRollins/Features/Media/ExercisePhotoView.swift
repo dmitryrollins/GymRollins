@@ -17,6 +17,8 @@ struct ExercisePhotoView: View {
     /// Shows the "Photo: <author> · <license>" credit a licensed (wger) photo requires. On for the exercise detail
     /// (also the workout's How-To screen); list thumbnails and the logging hero link there instead.
     var showsCredit = false
+    /// Shows each photo whole, with a plain band where the frame is taller, instead of filling the frame.
+    var fitsWholePhoto = false
 
     @State private var model = ExercisePhotoModel()
     @State private var shown = 0
@@ -63,7 +65,7 @@ struct ExercisePhotoView: View {
             ForEach(Array(model.frames.enumerated()), id: \.element.id) { index, frame in
                 Image(uiImage: frame.image)
                     .resizable()
-                    .aspectRatio(contentMode: isDrawing ? .fit : .fill)
+                    .aspectRatio(contentMode: isDrawing || fitsWholePhoto ? .fit : .fill)
                     .padding(isDrawing ? 8 : 0)
                     .opacity(index == visible ? 1 : 0)
             }

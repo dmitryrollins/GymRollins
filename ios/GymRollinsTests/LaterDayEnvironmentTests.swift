@@ -148,4 +148,31 @@ import Testing
         AppEnvironment.clearTodaySwitches(in: env.defaults)
         #expect(LaterDayPlanStore(defaults: env.defaults).days().isEmpty)
     }
+
+    /// What tells the app that the coming week changed (fetching 3D exercises ahead).
+    @Test func everyChangeToALaterDayRaisesTheRevision() throws {
+        let env = try makeEnv(), pull = try pull(env)
+        let mondayKey = TodayPlan.dayKey(date(2, env)), today = TodayPlan.dayKey(env.now())
+        let monday = try env.laterDay(on: date(2, env))
+        let saver = env.laterDaySaver(on: date(2, env), scheduled: monday.scheduled?.id)
+        func raises(_ change: () -> Void) -> Bool {
+            let before = env.laterDayRevision
+            change()
+            return env.laterDayRevision > before
+        }
+        #expect(raises { saver.save(monday.plan.switched(to: pull)) })
+        #expect(raises { saver.clear() })
+        #expect(raises { env.resetLaterDay(mondayKey) })
+        #expect(raises { env.applyDayRoutines([PlanDayRoutine(changeId: "c1", day: mondayKey, routineId: pull.id)]) })
+        #expect(!raises { env.applyDayRoutines([PlanDayRoutine(changeId: "c1", day: today, routineId: pull.id)]) },
+                "today has a revision of its own")
+
+        func applied(on day: String) -> Proposal {
+            Proposal(id: UUID(), createdAt: env.now(), summary: "One-off",
+                     changes: [PlanChange(id: "c1", type: .today, routineId: pull.id.uuidString, date: day, reason: "Test")],
+                     appliedChangeIds: ["c1"])
+        }
+        #expect(raises { env.undoDayRoutines(of: applied(on: mondayKey)) })
+        #expect(!raises { env.undoDayRoutines(of: applied(on: today)) })
+    }
 }

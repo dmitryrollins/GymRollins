@@ -28,6 +28,7 @@ extension AppEnvironment {
             } else if item.day > today {
                 later.remove(day: item.day) // the agent's change is the newer one
                 planned.set(item.routineId, on: item.day)
+                laterDaysChanged()
             }
         }
     }
@@ -43,6 +44,7 @@ extension AppEnvironment {
             }
             if day != today {
                 planned.remove(day: day, routineId: routineId)
+                laterDaysChanged()
             } else if let stored = todayPlanStore.load(day: day, routineIds: routineIds), stored.kind == .switched,
                       stored.base?.id == routineId, !stored.edited {
                 todayPlanStore.clear()

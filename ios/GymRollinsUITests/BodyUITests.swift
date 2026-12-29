@@ -67,7 +67,7 @@ final class BodyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["body.empty"].waitForNonExistence(timeout: 5))
         let entry = app.descendants(matching: .any)["body.entry.0"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        XCTAssertTrue(entry.label.contains("81.4 kg"), entry.label)
+        XCTAssertTrue(entry.label.contains("81.4 lb"), entry.label)
     }
 
     /// A goal date in the past means neither `weeklyChangeKg` (needs 2+ entries) nor
@@ -114,6 +114,22 @@ final class BodyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["body.addWeighIn"].waitForExistence(timeout: 5))
     }
 
+    /// The sample profile is in pounds: what is typed is what the row reads back, and the range error is in pounds.
+    func testWeighInInPoundsShowsBackExactly() {
+        let app = XCUIApplication.launchReady([])
+        app.tabBars.buttons["Body"].tap()
+        app.openBodySection("Weight")
+        app.buttons["body.addWeighIn"].tapCenter()
+        let value = app.textFields["weighin.value"]
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        replaceText(value, with: "171.6", app: app)
+        app.dismissKeyboardIfPresent()
+        app.buttons["weighin.save"].tapCenter()
+        let entry = app.descendants(matching: .any)["body.entry.0"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertTrue(entry.label.contains("171.6 lb"), entry.label)
+    }
+
     func testInvalidWeighInRejected() {
         let app = XCUIApplication.launchReady([])
         app.tabBars.buttons["Body"].tap()
@@ -127,7 +143,7 @@ final class BodyUITests: XCTestCase {
         app.dismissKeyboardIfPresent()
         app.buttons["weighin.save"].tapCenter()
 
-        XCTAssertTrue(app.staticTexts["Enter a weight between 30 and 300 kg"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Enter a weight between 66.2 and 661.3 lb"].waitForExistence(timeout: 5))
         XCTAssertTrue(value.exists)
     }
 }

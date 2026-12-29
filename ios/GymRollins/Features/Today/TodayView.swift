@@ -6,7 +6,6 @@ import UIKit
 struct TodayView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model = TodayModel(routineId: nil, title: "", summary: "", rows: [])
     @State private var showPlan = false
     @State private var showWorkout = false
@@ -32,9 +31,9 @@ struct TodayView: View {
     @State private var openItem: UUID?
     /// The exercise the workout opens on when it was started from the exercise screen.
     @State private var startEntry: UUID?
-    /// Recent sessions per exercise, read once per reload: edits on the exercise screen rebuild the rows and must not
-    /// query the workout history each time.
-    @State private var historyCache: [String: [SessionResult]] = [:]
+    /// Recent sessions per exercise, read once until the workout data changes: edits on the exercise screen, a new
+    /// plan, gym or day rebuild the rows and must not query the workout history each time.
+    @State private var history = TodayHistoryCache()
     /// The current gym's matcher and photos, read once per reload: set edits rebuild the rows and must not read the store.
     @State private var gymContext: TodayGymContext?
     /// The gym the phone is at, read once per reload (`env.currentGym` reads the store on every call).
@@ -49,6 +48,8 @@ struct TodayView: View {
     @State private var showDatePicker = false
     /// Save Changes on a workout that is on other days too: those days, while the question is open.
     @State private var savingShared: [Int] = []
+    /// The last 7 days of activity (plan 39), read with each reload and whenever the data changes.
+    @State private var activityDays: [ActivityDay] = []
 
     /// Onboarding's "Build me a 4-day upper/lower plan…" prompt: the copyable text offered before "Ask Claude to
     /// build one" pushes the connection screen.
@@ -67,17 +68,15 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    header
-                    VStack(alignment: .leading, spacing: 14) {
-                        dayContent
-                    }
-                    .id(day.offset)
-                    .transition(.push(from: forward ? .trailing : .leading))
+                    dayContent
                 }
+                .id(day.offset)
+                .transition(.push(from: forward ? .trailing : .leading))
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 170)
             }
             .gesture(DaySwipeGesture { show($0 > 0 ? day.next : day.previous) })
+            .fixedHeader { header }
             .background(Theme.background)
             .refreshable { await env.sync.syncNow() }
             .safeAreaInset(edge: .bottom) { bottomBar }
@@ -103,7 +102,9 @@ struct TodayView: View {
                                  scheduled: scheduledRoutine?.id, date: day.date(now: env.now()), isToday: day.isToday,
                                  onAsScheduled: { dayStore.clear(); reload() }, onSwitch: switchDay)
             }
-            .sheet(isPresented: $showDatePicker) { TodayDatePickerSheet(selected: day, now: env.now()) { show($0) } }
+            .sheet(isPresented: $showDatePicker) {
+                TodayDatePickerSheet(selected: day, now: env.now(), days: env.trainingCalendar()) { show($0) }
+            }
             .buildWorkoutFlow(requested: $buildRequested, onStart: startBuilt)
             .sheet(isPresented: $showAddExercise) {
                 ExercisePickerView(excluded: plan?.usedExerciseIds ?? []) { ids in
@@ -128,9 +129,10 @@ struct TodayView: View {
             }
             // A finished workout changes the history the suggestions come from.
             .onChange(of: env.dataRevision) { _, _ in
-                historyCache = [:]
+                history.invalidate()
                 editor.invalidateSuggestions()
                 refreshModel()
+                activityDays = env.recentActivityDays()
             }
             .onChange(of: editor.plan) { _, _ in refreshModel() }
             // A workout started elsewhere (the watch) while the exercise screen was open on today's plan: that plan is
@@ -166,26 +168,13 @@ struct TodayView: View {
         }
     }
 
-    /// The day's content: its title, plan, rows and the editing controls (today's status lines on today only).
+    /// The day's content: its plan, rows and the editing controls (today's status lines on today only).
     @ViewBuilder
     private var dayContent: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                DisplayTitle(text: day.title(now: env.now()), size: 48)
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .accessibilityIdentifier("today.title")
-                Text("\(model.title) \u{00B7} \(model.summary)")
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("today.summary")
-            }
-            Spacer(minLength: 8)
-            if env.session == nil && (env.hasAnyRoutine || plan?.kind == .built) { switchButton }
-        }
         if day.isToday { todayStatus }
         if let loadError { Text(loadError).foregroundStyle(Theme.destructive) }
         if let session = env.session { resumeBanner(session) }
         if day.isToday && !env.hasAnyRoutine && model.rows.isEmpty { emptyPlanState }
-        if let note = model.gymNote { TodayGymNote(text: note) }
         ForEach(model.rows) { row in exerciseRow(row) }
         if env.session == nil {
             addExerciseRow
@@ -205,6 +194,7 @@ struct TodayView: View {
         if let pendingProposal { proposalChip(pendingProposal) }
         SyncStatusBanner()
         RecoveryCard(identifier: "today.recovery")
+        TodayActivitySection(days: activityDays)
     }
 
     /// A later day back to the week: the owner's change and an agent's switch for that date go.
@@ -265,33 +255,13 @@ struct TodayView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Button { showSettings = true } label: { Text("R").font(.headline) }
-                .glassCircle()
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("today.settings")
-            Button { showPlan = true } label: { Text("My Plan \u{203A}").font(.subheadline.weight(.semibold)) }
-                .buttonStyle(.glass)
-                .accessibilityIdentifier("today.myPlan")
-            StreakChip()
-            Spacer()
-            Button { showDatePicker = true } label: {
-                let date = day.date(now: env.now()).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                // At accessibility sizes the spelled-out date breaks one letter per line; the title names the day.
-                if dynamicTypeSize.isAccessibilitySize {
-                    Image(systemName: "calendar").font(.footnote.weight(.semibold)).accessibilityLabel(date)
-                } else {
-                    Label(date, systemImage: "calendar").font(.footnote.weight(.semibold))
-                }
-            }
-            .buttonStyle(.glass)
-            .disabled(env.session != nil)
-            .accessibilityHint("Pick a day to see its workout")
-            .accessibilityIdentifier("today.date")
-            .accessibilityAction(named: "Next day") { show(day.next) }
-            .accessibilityAction(named: "Previous day") { show(day.previous) }
-        }
-        .padding(.top, 8)
+        TodayHeader(workout: model.title, summary: model.summary, exercises: model.rows.count,
+                    day: day.title(now: env.now()), date: day.date(now: env.now()),
+                    canSwitch: env.session == nil && (env.hasAnyRoutine || plan?.kind == .built),
+                    canPickDay: env.session == nil,
+                    actions: .init(settings: { showSettings = true }, switchWorkout: { showSwitch = true },
+                                   plan: { showPlan = true }, pickDay: { showDatePicker = true },
+                                   nextDay: { show(day.next) }, previousDay: { show(day.previous) }))
     }
 
     /// Shows `new` with a slide; a running workout keeps Today on today.
@@ -350,9 +320,10 @@ struct TodayView: View {
 
     private func reload() {
         // The plan may have changed underneath (My Plan, sync, a new day): the exercise screen shows the new plan
-        // (and closes if its exercise is gone).
-        historyCache = [:]
+        // (and closes if its exercise is gone). The history cache stays: only a data change empties it.
+        activityDays = env.recentActivityDays()
         let env = self.env
+        let history = self.history
         editor.isLocked = env.session != nil
         let gym = env.todayGymContext()
         gymContext = gym
@@ -374,7 +345,7 @@ struct TodayView: View {
                              saveWorkingRest: { env.setWorkingRest($1, exerciseId: $0, defaultSec: $2) }) { item, plan in
                 SessionPlanner.entry(for: item, policy: item.policy ?? plan.base?.policy ?? .double, profile: env.profile,
                                      exercise: env.library.exercise(item.exerciseId),
-                                     history: (try? env.workouts.history(exerciseId: item.exerciseId, limit: 5)) ?? [],
+                                     history: history.sessions(item.exerciseId, in: env.workouts),
                                      autoWarmups: WarmupPreferences.autoWarmupsEnabled(env.defaults),
                                      loads: gym?.preferring(plan.builtListings).loads(for: item.exerciseId)).sets
             }
@@ -390,15 +361,11 @@ struct TodayView: View {
 
     private func refreshModel() {
         guard let plan else { return }
-        let cache = plan.exercises.reduce(into: historyCache) { cache, item in
-            if cache[item.exerciseId] == nil {
-                cache[item.exerciseId] = (try? env.workouts.history(exerciseId: item.exerciseId, limit: 5)) ?? []
-            }
-        }
-        if cache.count != historyCache.count { historyCache = cache }
         let gym = gymContext
+        let (history, workouts) = (self.history, env.workouts)
         let made = TodayModel.make(plan: plan, profile: env.profile, library: env.library,
-                                   history: { cache[$0] ?? [] }, gym: gym, loads: { gym?.loads(for: $0) })
+                                   history: { history.sessions($0, in: workouts) }, gym: gym,
+                                   loads: { gym?.loads(for: $0) })
         if day.isToday {
             model = made
         } else {
@@ -411,15 +378,6 @@ struct TodayView: View {
     private func apply(_ new: TodayPlan) { editor.apply(new) } // the rows follow `editor.plan`
 
     // MARK: Today's workout controls
-
-    private var switchButton: some View {
-        Button { showSwitch = true } label: {
-            Label("Switch", systemImage: "arrow.left.arrow.right").font(.subheadline.weight(.semibold))
-        }
-        .buttonStyle(.glass)
-        .accessibilityHint("Pick another workout for this day")
-        .accessibilityIdentifier("today.switch")
-    }
 
     /// Before the workout starts a row opens the exercise screen in plan mode; during a workout it's display only.
     private func exerciseRow(_ row: TodayModel.Row) -> some View {
@@ -435,8 +393,7 @@ struct TodayView: View {
                 confirmingNever: $confirmingNever, error: $loadError,
                 onDetails: { detailExercise = row.exerciseId }, onHistory: { historyExercise = row.exerciseId },
                 onReplace: { replacingItem = row.id }, onReset: { editor.resetSets(row.id) },
-                onDelete: { editor.delete(row.id) },
-                usePlanned: usePlannedItem(row))
+                onDelete: { editor.delete(row.id) })
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.bold))
@@ -446,11 +403,6 @@ struct TodayView: View {
         }
         .accessibilityLabel("More for \(row.name)")
         .accessibilityIdentifier("today.row.menu.\(row.exerciseId)")
-    }
-
-    private func usePlannedItem(_ row: TodayModel.Row) -> (name: String, action: () -> Void)? {
-        guard case let .swapped(planned, _) = row.gymMark else { return nil }
-        return (planned, { editor.usePlanned(row.id) })
     }
 
     private var addExerciseRow: some View {
@@ -463,7 +415,7 @@ struct TodayView: View {
                 Text("Add Exercise").font(.body.weight(.semibold))
                 Spacer()
             }
-            .foregroundStyle(Theme.primaryFill)
+            .foregroundStyle(Theme.accent) // text on the page: the coral (7.6:1), not the darker red fill (3.8:1)
             .padding(10)
             .contentShape(.rect)
         }
@@ -509,7 +461,7 @@ struct TodayView: View {
                 if day.isToday {
                     apply(plan.savedToRoutine(at: env.now()))
                 } else if plan.kind == .switched {
-                    apply(plan.switched(to: routine).adapted(by: env.gymAdapter())) // still this date's workout
+                    apply(plan.switched(to: routine)) // still this date's workout
                 } else {
                     dayStore.clear()
                 }
@@ -530,7 +482,7 @@ struct TodayView: View {
         guard let current = plan else { return }
         switch scope {
         case .thisDay:
-            apply(current.switched(to: routine).adapted(by: env.gymAdapter()))
+            apply(current.switched(to: routine))
         case .everyWeek:
             do {
                 try env.schedule(every: weekday, routine?.id)
@@ -563,7 +515,7 @@ struct TodayView: View {
                     loadError = "Couldn't undo. Your plan wasn't changed."
                 }
             }
-            .buttonStyle(.glassProminent).tint(Theme.primaryButtonFill)
+            .prominentGlass()
             .accessibilityIdentifier("proposal.undo")
             Button { env.clearLastApplied() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.glass)

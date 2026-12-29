@@ -1,8 +1,9 @@
 import { test } from 'vitest'
 import { assert, assertEquals, assertRejects } from '../../assert.ts'
-import type { WorkoutRow } from '../../../src/mcp/db.ts'
+import type { HealthActivityRow, WorkoutRow } from '../../../src/mcp/db.ts'
 import { FakeDb, loadOwnerData } from '../fake-db.ts'
 import { getTrainingInsights } from '../../../src/mcp/tools/insights.ts'
+import { withheld } from '../../../src/mcp/tools/permissions.ts'
 import { ToolError, type ToolResult } from '../../../src/mcp/tools/result.ts'
 
 const NOW = new Date('2026-09-26T09:00:00Z')
@@ -38,6 +39,14 @@ function bench(id: string, start: string, sets: number): WorkoutRow {
   }
 }
 
+function outside(id: string, start: string, minutes: number, kind = 'walking'): HealthActivityRow {
+  return {
+    id, kind, started_at: start, ended_at: new Date(Date.parse(start) + minutes * 60_000).toISOString(),
+    duration_s: minutes * 60, kcal: null, distance_m: null, avg_hr: null, max_hr: null, avg_power_w: null,
+    avg_cadence_rpm: null, total_kcal: null, source_name: 'Apple Watch', from_watch: true,
+  }
+}
+
 async function ctx(mutate?: (d: Awaited<ReturnType<typeof loadOwnerData>>) => void) {
   const data = await loadOwnerData()
   data.library = data.library.map((e) => e.id === '0025' ? { ...e, sm: ['triceps', 'shoulders'] } : e)
@@ -64,10 +73,10 @@ test('get_training_insights: recovery, fresh, limited legs from the limits note'
   assertEquals(byMuscle.triceps.recovered_pct, 84)
   assertEquals(byMuscle.lats.recovered_pct, 100)
   assertEquals(byMuscle.lats.last_trained, null)
-  assertEquals(byMuscle.quads.limited_by_injury_note, true) // "left knee: no deep knee flexion"
+  assertEquals(byMuscle.quads.limited_by_injury_note, true) // "ankle sprain: no leg loading"
   assertEquals(byMuscle.chest.limited_by_injury_note, undefined)
   assertEquals(out.fresh, [])
-  assertEquals(out.limits_note, 'left knee: no deep knee flexion')
+  assertEquals(out.limits_note, 'ankle sprain: no leg loading')
 })
 
 test('get_training_insights: weekly sets vs default and stored targets (UTC week)', async () => {
@@ -111,13 +120,13 @@ test('get_training_insights: streak with the profile goal (4 days/week)', async 
 })
 
 test('get_training_insights: time zone moves the week boundary; bad zone is a user error', async () => {
-  const late = await ctx((d) => d.workouts.push(bench('w7', '2026-09-20T22:30:00Z', 2))) // Mon 00:30 in Warsaw
+  const late = await ctx((d) => d.workouts.push(bench('w7', '2026-09-20T22:30:00Z', 2))) // Mon 00:30 in Berlin
   const utc = json(await getTrainingInsights(late, {}))
-  const warsaw = json(await getTrainingInsights(late, { time_zone: 'Europe/Warsaw' }))
+  const berlin = json(await getTrainingInsights(late, { time_zone: 'Europe/Berlin' }))
   const chest = (o: { weekly_sets: { muscles: { muscle: string; hard_sets: number }[] } }) =>
     o.weekly_sets.muscles.find((m) => m.muscle === 'chest')!.hard_sets
   assertEquals(chest(utc), 6)
-  assertEquals(chest(warsaw), 8)
+  assertEquals(chest(berlin), 8)
   await assertRejects(
     () => getTrainingInsights(late, { time_zone: 'Mars/Olympus' }),
     ToolError,
@@ -152,4 +161,35 @@ test('get_training_insights: no profile and no history → defaults, all fresh',
   assertEquals(out.streak.goal_days_per_week, 4)
   assertEquals(out.streak.current_weeks, 0)
   assertEquals(out.limits_note, '')
+})
+
+test('get_training_insights: outside workouts of 10 minutes or more count as workout days (plan 39)', async () => {
+  const out = json(
+    await getTrainingInsights(
+      await ctx((d) => {
+        d.activities = [
+          outside('a1', '2026-09-23T07:00:00.000Z', 45), // Wed: a day of its own
+          outside('a2', '2026-09-24T07:00:00.000Z', 5), // Thu: too short to count
+          outside('a3', '2026-09-21T17:05:00.000Z', 50, 'traditional_strength'), // during w1 on Mon: that session
+        ]
+      }),
+      {},
+    ),
+  )
+  assertEquals(out.streak.this_week_days, 3)
+  assertEquals(out.withheld, undefined)
+})
+
+test('get_training_insights: with activity reading off, the streak counts GymRollins workouts and says so', async () => {
+  const out = json(
+    await getTrainingInsights(
+      await ctx((d) => {
+        d.profile = { ...d.profile!, mcp_read_activity: false }
+        d.activities = [outside('a1', '2026-09-23T07:00:00.000Z', 45)]
+      }),
+      {},
+    ),
+  )
+  assertEquals(out.streak.this_week_days, 2)
+  assertEquals(out.withheld, [withheld(['activity'], 'Outside workouts in the streak')])
 })

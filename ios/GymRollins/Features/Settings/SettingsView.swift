@@ -229,6 +229,7 @@ struct SettingsView: View {
             if let exportError {
                 Text(exportError).foregroundStyle(Theme.destructive).accessibilityIdentifier("settings.export.error")
             }
+            if let source = env.exercise3D.source { Exercise3DDownloadsRow(source: source) }
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import GymCore
 
 /// In-memory Health with HealthKit's semantics (only this app's own data can be deleted, reads are anchored), for
 /// package tests and the DEBUG `-fakeHealth` launch flag.
@@ -34,27 +35,91 @@ public actor FakeHealthStore: HealthStore {
     private var failReads = false
     private var failOptionalDeletes = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// Workouts in "Health" from any source, with the change sequence they were added at (plan 39).
+    private var outside: [(seq: Int, workout: HealthOutsideWorkout)] = []
+    private var outsideDeletions: [(seq: Int, uuid: UUID)] = []
+    private var activity: [String: ActivityDay] = [:]
+    /// Every `activityDays` call's range, in order.
+    public private(set) var dayReads: [(from: Date, through: Date)] = []
+    /// What `workoutMeasurements` answers, by external id (plan 40); `WorkoutMeasurements.none` for any other workout.
+    /// Kept as HealthKitStore reads it: a phone copy's time and calories are dropped when set.
+    public private(set) var workoutMeasurementsById: [UUID: WorkoutMeasurements] = [:]
+    /// GymRollins' own effort ratings in "Health", by external id.
+    public private(set) var ratedEfforts: [UUID: Int] = [:]
+    /// `rateEffort` / `clearEffort` throw while on.
+    public private(set) var failEffortWrites = false
+    /// What `effortTypesAsked` answers. `requestAuthorization` sets it: the request covers the effort types.
+    public private(set) var effortAsked = false
+    /// false: the first `requestAuthorization` is a build 4's, made before the effort types existed, so it leaves them
+    /// unasked; the next one (the detail's Allow pill) asks them. DEBUG `-fakeHealthEffortUnasked`.
+    private let firstRequestAsksEffort: Bool
+    /// The effort Health showed before GymRollins rated (Fitness' rating, the Watch's estimate): back after a clear.
+    private var effortBeforeRating: [UUID: Effort] = [:]
 
     public init(isAvailable: Bool = true, grantOnRequest: [HealthDataType: HealthPermission]? = nil,
-                seed: [HealthBodySample] = []) {
+                seed: [HealthBodySample] = [], outsideWorkouts: [HealthOutsideWorkout] = [],
+                days: [ActivityDay] = [], measurements: [UUID: WorkoutMeasurements] = [:],
+                effortAsked: Bool = false, firstRequestAsksEffort: Bool = true) {
         self.isAvailable = isAvailable
+        self.firstRequestAsksEffort = firstRequestAsksEffort
         self.grantOnRequest = grantOnRequest
             ?? Dictionary(uniqueKeysWithValues: HealthDataType.allCases.map { ($0, .authorized) })
         for sample in seed {
             seq += 1
             samples.append((seq, sample))
         }
+        for workout in outsideWorkouts {
+            seq += 1
+            outside.append((seq, workout))
+        }
+        for day in days { activity[day.day] = day }
+        workoutMeasurementsById = measurements.mapValues(Self.asRead)
+        self.effortAsked = effortAsked
     }
 
     /// Three Withings weigh-ins (one with body fat) before `now`, for UI tests.
     public static func uiTestSeed(now: Date) -> [HealthBodySample] {
         let day: TimeInterval = 86_400
         return [
-            HealthBodySample(kind: .bodyMass, value: 81.0, date: now.addingTimeInterval(-15 * day), sourceName: "Withings"),
-            HealthBodySample(kind: .bodyMass, value: 81.3, date: now.addingTimeInterval(-8 * day), sourceName: "Withings"),
+            HealthBodySample(kind: .bodyMass, value: 76.0, date: now.addingTimeInterval(-15 * day), sourceName: "Withings"),
+            HealthBodySample(kind: .bodyMass, value: 76.3, date: now.addingTimeInterval(-8 * day), sourceName: "Withings"),
             HealthBodySample(kind: .bodyFat, value: 15.2, date: now.addingTimeInterval(-8 * day), sourceName: "Withings"),
-            HealthBodySample(kind: .bodyMass, value: 81.6, date: now.addingTimeInterval(-1 * day), sourceName: "Withings"),
+            HealthBodySample(kind: .bodyMass, value: 76.6, date: now.addingTimeInterval(-1 * day), sourceName: "Withings"),
         ]
+    }
+
+    /// Plan 39's UI-test activity: yesterday's Apple Watch walk, and an Apple Watch strength recording during
+    /// `-seedHistory`'s workout a week before `now` (18:00 UTC, 58 minutes), which attaches to it.
+    public static let uiTestWalkId = UUID(uuidString: "00000000-0000-4000-8000-00000000a001")!
+    public static let uiTestStrengthId = UUID(uuidString: "00000000-0000-4000-8000-00000000a002")!
+
+    public static func uiTestOutsideWorkouts(now: Date) -> [HealthOutsideWorkout] {
+        let walk = now.addingTimeInterval(-26 * 3_600)
+        let strength = now.addingTimeInterval(-7 * 86_400 + 9 * 3_600 + 120)
+        return [
+            HealthOutsideWorkout(activity: HealthActivity(
+                id: uiTestWalkId, kind: "walking", startedAt: walk, endedAt: walk.addingTimeInterval(2_700),
+                durationS: 2_700, kcal: 180, distanceM: 3_400, avgHr: 102, maxHr: 121, sourceName: "Apple Watch",
+                fromWatch: true)),
+            HealthOutsideWorkout(activity: HealthActivity(
+                id: uiTestStrengthId, kind: "traditional_strength", startedAt: strength,
+                endedAt: strength.addingTimeInterval(3_180), durationS: 3_180, kcal: 412, avgHr: 128, maxHr: 162,
+                sourceName: "Apple Watch", fromWatch: true)),
+        ]
+    }
+
+    /// Seven days of activity ending on `now`'s day in `calendar` (the first values are today's).
+    public static func uiTestActivityDays(now: Date, calendar: Calendar) -> [ActivityDay] {
+        let values: [(steps: Int, move: Double, exercise: Int, stand: Int)] = [
+            (4_210, 210, 18, 6), (8_532, 410, 34, 11), (10_250, 520, 41, 12), (6_120, 300, 22, 10),
+            (12_004, 610, 55, 12), (7_450, 350, 28, 11), (9_876, 480, 39, 12),
+        ]
+        return values.enumerated().compactMap { offset, value in
+            calendar.date(byAdding: .day, value: -offset, to: now).map {
+                ActivityDay(day: ActivityDay.key(for: $0, calendar: calendar), steps: value.steps,
+                            moveKcal: value.move, exerciseMin: value.exercise, standH: value.stand)
+            }
+        }
     }
 
     // MARK: Test controls
@@ -105,10 +170,28 @@ public actor FakeHealthStore: HealthStore {
 
     public func bodySamples() -> [HealthBodySample] { samples.map(\.sample) }
 
+    /// Another app (the Workout app, Strava) saves a workout.
+    public func addOutsideWorkout(_ workout: HealthOutsideWorkout) {
+        seq += 1
+        outside.append((seq, workout))
+    }
+
+    /// The user deletes a workout in the Health app.
+    public func deleteOutsideWorkout(_ id: UUID) {
+        guard outside.contains(where: { $0.workout.activity.id == id }) else { return }
+        outside.removeAll { $0.workout.activity.id == id }
+        seq += 1
+        outsideDeletions.append((seq, id))
+    }
+
+    /// Health's totals for a day (late Apple Watch data changes them).
+    public func setDay(_ day: ActivityDay) { activity[day.day] = day }
+
     // MARK: HealthStore
 
     public func requestAuthorization() async throws {
         authorizationRequests += 1
+        if firstRequestAsksEffort || authorizationRequests > 1 { effortAsked = true }
         // Like HealthKit: asking again never changes a decision already made.
         current = HealthPermissions(write: Dictionary(uniqueKeysWithValues: HealthDataType.allCases.map { type in
             let now = current.permission(type)
@@ -198,6 +281,24 @@ public actor FakeHealthStore: HealthStore {
         return HealthBodyChanges(added: added, deleted: deleted, anchor: Data("\(seq)".utf8))
     }
 
+    public func outsideWorkoutChanges(since start: Date, anchor: Data?) async throws -> HealthOutsideWorkoutChanges {
+        await passGate()
+        if failReads { throw Failure(message: "Reading failed") }
+        let from = anchor.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+        let added = outside.filter { $0.seq > from && $0.workout.activity.startedAt >= start }.map(\.workout)
+        let deleted = anchor == nil ? [] : outsideDeletions.filter { $0.seq > from }.map(\.uuid)
+        return HealthOutsideWorkoutChanges(added: added, deleted: deleted, anchor: Data("\(seq)".utf8))
+    }
+
+    public func activityDays(from start: Date, through end: Date, calendar: Calendar) async throws -> [ActivityDay] {
+        await passGate()
+        if failReads { throw Failure(message: "Reading failed") }
+        dayReads.append((start, end))
+        let first = ActivityDay.key(for: start, calendar: calendar)
+        let last = ActivityDay.key(for: end, calendar: calendar)
+        return activity.values.filter { $0.day >= first && $0.day <= last }.sorted { $0.day < $1.day }
+    }
+
     // MARK: Private
 
     private func check(_ type: HealthDataType) throws {
@@ -219,5 +320,69 @@ public actor FakeHealthStore: HealthStore {
             seq += 1
             deletions.append((seq, uuid))
         }
+    }
+}
+
+// MARK: Measurements (plan 40)
+
+extension FakeHealthStore {
+    /// What Health holds for a GymRollins workout (plan 40): its copy, heart rate and effort.
+    public func setWorkoutMeasurements(_ measurements: WorkoutMeasurements, for externalId: UUID) {
+        workoutMeasurementsById[externalId] = Self.asRead(measurements)
+    }
+
+    public func setFailEffortWrites(_ fail: Bool) { failEffortWrites = fail }
+
+    /// `false`: Health was asked by a build before plan 40, without the effort types.
+    public func setEffortAsked(_ asked: Bool) { effortAsked = asked }
+
+    public func workoutMeasurements(externalId: UUID, start: Date, end: Date) async throws -> WorkoutMeasurements {
+        if gateReads { await passGate() }
+        if failReads { throw Failure(message: "Reading failed") }
+        return workoutMeasurementsById[externalId] ?? WorkoutMeasurements.none
+    }
+
+    /// Like HealthKit: needs write access and a GymRollins copy to relate the rating to. GymRollins' earlier rating is
+    /// replaced; the effort Health showed before the first one comes back on `clearEffort`.
+    public func rateEffort(externalId: UUID, score: Int) async throws {
+        try checkEffortWrite()
+        guard let current = workoutMeasurementsById[externalId], current.recordedBy != nil else {
+            throw Failure(message: "No workout in Health")
+        }
+        guard let rating = Effort(score: score, estimated: false) else { throw Failure(message: "Not an effort score") }
+        if ratedEfforts[externalId] == nil, let before = current.effort { effortBeforeRating[externalId] = before }
+        ratedEfforts[externalId] = score
+        workoutMeasurementsById[externalId] = Self.measurements(current, effort: rating)
+    }
+
+    public func clearEffort(externalId: UUID) async throws {
+        try checkEffortWrite()
+        guard ratedEfforts.removeValue(forKey: externalId) != nil else { return }
+        let before = effortBeforeRating.removeValue(forKey: externalId)
+        if let current = workoutMeasurementsById[externalId] {
+            workoutMeasurementsById[externalId] = Self.measurements(current, effort: before)
+        }
+    }
+
+    public func effortTypesAsked() async -> Bool { effortAsked }
+
+    private func checkEffortWrite() throws {
+        if failEffortWrites { throw Failure(message: "Saving failed") }
+        guard effortAsked else { throw Failure(message: "Not authorized") }
+    }
+
+    /// As HealthKitStore reads it: the phone's copy holds the app's estimate, so its time and calories never come back
+    /// as measured (plan 40, decision 8).
+    private static func asRead(_ measurements: WorkoutMeasurements) -> WorkoutMeasurements {
+        guard measurements.recordedBy != .watch else { return measurements }
+        return WorkoutMeasurements(recordedBy: measurements.recordedBy, duration: nil, activeKcal: nil, totalKcal: nil,
+                                   heartRate: measurements.heartRate, postWorkout: measurements.postWorkout,
+                                   effort: measurements.effort)
+    }
+
+    private static func measurements(_ measurements: WorkoutMeasurements, effort: Effort?) -> WorkoutMeasurements {
+        WorkoutMeasurements(recordedBy: measurements.recordedBy, duration: measurements.duration,
+                            activeKcal: measurements.activeKcal, totalKcal: measurements.totalKcal,
+                            heartRate: measurements.heartRate, postWorkout: measurements.postWorkout, effort: effort)
     }
 }

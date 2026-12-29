@@ -16,29 +16,37 @@ extension AppEnvironment {
     }
 
     /// The later day `date` falls on: the owner's change for it, else an agent's planned switch, else the week (a
-    /// rest day is an empty plan), at the current gym. A change that no longer applies is removed; nothing is taken.
+    /// rest day is an empty plan). A change that no longer applies is removed; nothing is taken.
     func laterDay(on date: Date) throws -> LaterDay {
         let all = try routines.all()
-        let routine = try routines.schedule().routineId(on: date).flatMap { id in all.first { $0.id == id } }
+        let (plan, scheduled) = laterDayPlan(on: date, routines: all, schedule: try routines.schedule())
+        let store = LaterDayPlanStore(defaults: defaults)
+        if store.days().contains(plan.day),
+           store.plan(day: plan.day, routines: all, scheduled: scheduled?.id) == nil {
+            store.remove(day: plan.day)
+        }
+        return LaterDay(plan: plan, scheduled: scheduled, changed: isLaterDayChanged(plan))
+    }
+
+    /// The same plan, and the workout the week has on that day, without removing or taking anything: a change that
+    /// doesn't apply right now is passed over and stays stored.
+    func laterDayPlan(on date: Date, routines all: [Routine],
+                      schedule: WeekSchedule) -> (plan: TodayPlan, scheduled: Routine?) {
+        let routine = schedule.routineId(on: date).flatMap { id in all.first { $0.id == id } }
         let scheduled = routine?.paused == true ? nil : routine
         let day = TodayPlan.dayKey(date)
-        let store = LaterDayPlanStore(defaults: defaults)
-        let plan: TodayPlan
-        if let stored = store.plan(day: day, routines: all, scheduled: scheduled?.id) {
-            plan = stored
-        } else {
-            if store.days().contains(day) { store.remove(day: day) }
-            plan = DayPreview.plan(day: day, scheduled: scheduled, routines: all,
-                                   planned: PlannedSwitchStore(defaults: defaults).all()[day])
-                ?? TodayPlan(day: day, kind: .empty, base: nil, exercises: [], edited: false)
-        }
-        let shown = plan.adapted(by: gymAdapter())
-        return LaterDay(plan: shown, scheduled: scheduled, changed: isLaterDayChanged(shown))
+        let plan = LaterDayPlanStore(defaults: defaults).plan(day: day, routines: all, scheduled: scheduled?.id)
+            ?? DayPreview.plan(day: day, scheduled: scheduled, routines: all,
+                               planned: PlannedSwitchStore(defaults: defaults).all()[day])
+            ?? TodayPlan(day: day, kind: .empty, base: nil, exercises: [], edited: false)
+        return (plan, scheduled)
     }
 
     /// Where Today's editor keeps changes to the later day `date` falls on.
     func laterDaySaver(on date: Date, scheduled: UUID?) -> LaterDayPlanSaver {
-        LaterDayPlanSaver(day: TodayPlan.dayKey(date), scheduled: scheduled, defaults: defaults)
+        LaterDayPlanSaver(day: TodayPlan.dayKey(date), scheduled: scheduled, defaults: defaults) { [weak self] in
+            self?.laterDaysChanged()
+        }
     }
 
     /// Whether the later day shown as `plan` differs from the week: the owner's change is stored for it, or it shows
@@ -52,6 +60,7 @@ extension AppEnvironment {
     func resetLaterDay(_ day: String) {
         LaterDayPlanStore(defaults: defaults).remove(day: day)
         PlannedSwitchStore(defaults: defaults).remove(day: day)
+        laterDaysChanged()
     }
 
     /// On the day itself: the owner's change for it, taken from `LaterDayPlanStore` and stored as today's plan (unless
@@ -74,16 +83,20 @@ struct LaterDayPlanSaver: TodayPlanSaving {
     /// The workout the week has on that day (nil: a rest day).
     let scheduled: UUID?
     let defaults: UserDefaults
+    /// Called after every save or clear, like `TodayPlanStore.onChange`.
+    let onChange: () -> Void
 
     func save(_ plan: TodayPlan) {
         PlannedSwitchStore(defaults: defaults).remove(day: day)
         let store = LaterDayPlanStore(defaults: defaults)
         let asPlanned = !plan.hasTodayChanges || (scheduled == nil && plan.kind == .empty && plan.exercises.isEmpty)
         if asPlanned { store.remove(day: day) } else { store.save(plan) }
+        onChange()
     }
 
     func clear() {
         PlannedSwitchStore(defaults: defaults).remove(day: day)
         LaterDayPlanStore(defaults: defaults).remove(day: day)
+        onChange()
     }
 }

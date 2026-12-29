@@ -2,6 +2,14 @@
 // equipment-kinds.json and equipment-requirements.json (bundled in the app) -> the D1 equipment seed
 // (server/migrations), plus one generic catalogue item per kind. `--check` fails when the seed differs from what the
 // JSON generates (the drift test).
+//
+// The seed (0004) has run on the server and must never change. A requirement that changes in the JSON goes into
+// `seededRequirements` with its old value, and reaches the server through a later migration (0015, written by
+// scripts/gen-exercise-seed.mjs).
+//
+// FREEZE 0015 ONCE IT IS DEPLOYED. The server runs a migration once, so a change to 0015 after that never arrives.
+// From then on `seededRequirements` must not feed 0015 any more: keep the file as it was deployed, and put later
+// corrections into a new migration with the next free number.
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -26,6 +34,19 @@ export function stableUUID(namespace, name) {
 
 /** D1 columns have no now() default, so the seed stamps one fixed time. */
 export const d1SeedTimestamp = '2026-10-30T00:00:00.000000Z'
+
+/** Requirements corrected since the seed ran, as the seed has them. */
+const seededRequirements = { '0494': [['flat-bench', 'adjustable-bench']] }
+
+/** The app's requirements with the corrected ones put back to what the seed holds. */
+export const asSeeded = (requirements) => ({ ...requirements, ...seededRequirements })
+
+/** One UPDATE per corrected requirement, for a server that was seeded with the old ones. */
+export function requirementCorrectionsSql(requirements) {
+  return Object.keys(seededRequirements).sort().filter((id) => requirements[id])
+    .map((id) => `UPDATE exercise_requirements SET groups = ${q(JSON.stringify(requirements[id]))} WHERE exercise_id = ${q(id)};`)
+    .join('\n')
+}
 
 /** The kinds, their generic items and the exercise requirements for D1, at most 100 rows per statement. */
 export function seedD1(kinds, requirements) {
@@ -53,7 +74,7 @@ function chunked(table, columns, rows) {
 
 function generate() {
   const read = (name) => JSON.parse(readFileSync(resolve(root, 'ios/GymRollins/Resources', name), 'utf8'))
-  return seedD1(read('equipment-kinds.json').kinds, read('equipment-requirements.json').requirements)
+  return seedD1(read('equipment-kinds.json').kinds, asSeeded(read('equipment-requirements.json').requirements))
 }
 
 if (process.argv[1] === import.meta.filename) {

@@ -22,8 +22,8 @@ import Testing
 
     @Test func theNotesEndDateSavesAndLoads() throws {
         let repo = ProfileRepository(context: container.mainContext, now: clock)
-        let until = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 26))
-        try repo.save(Profile(limits: "Knee: no leg loading", limitsUntil: until))
+        let until = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 9))
+        try repo.save(Profile(limits: "Ankle sprain: no leg loading", limitsUntil: until))
         #expect(try repo.load().limitsUntil == until)
         try repo.save(try repo.load().withLimits("", until: until))
         #expect(try repo.load().limits == "")
@@ -31,11 +31,11 @@ import Testing
     }
 
     @Test func withLimitsTrimsTheNoteAndKeepsEverythingElse() {
-        let until = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 26))
+        let until = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 9))
         let p = Profile(unit: .kg, restSec: 150, heightCm: 181, goalWeightKg: 85, trainingDays: 5, experience: "advanced",
                         limits: "old", deloadPct: 0.1, mcpAutoApply: true, sex: .male, birthYear: 1990)
-        let changed = p.withLimits("  Knee: no leg loading \n", until: until)
-        #expect(changed.limits == "Knee: no leg loading")
+        let changed = p.withLimits("  Ankle sprain: no leg loading \n", until: until)
+        #expect(changed.limits == "Ankle sprain: no leg loading")
         #expect(changed.limitsUntil == until)
         #expect(changed.withLimits("old", until: nil) == p)
     }
@@ -46,11 +46,11 @@ import Testing
         let repo = ProfileRepository(context: container.mainContext, now: clock)
         #expect(try repo.load().sex == nil)
         #expect(try repo.load().birthYear == nil)
-        try repo.setStrengthProfile(sex: .male, birthYear: 1991)
+        try repo.setStrengthProfile(sex: .male, birthYear: 1996)
         try repo.save(Profile(unit: .kg, goalWeightKg: 85)) // no sex/birth year in this value
         let loaded = try repo.load()
         #expect(loaded.sex == .male)
-        #expect(loaded.birthYear == 1991)
+        #expect(loaded.birthYear == 1996)
         #expect(loaded.unit == .kg)
         #expect(throws: GymDataError.self) { try repo.setStrengthProfile(sex: .female, birthYear: 1899) }
         #expect(throws: GymDataError.self) { try repo.setStrengthProfile(sex: .female, birthYear: 2101) }
@@ -90,6 +90,27 @@ import Testing
         #expect(all[0].exercises.map(\.exerciseId) == ["0314", "0025"])
         #expect(try repo.record(id)?.dirty == true)
         #expect(try container.mainContext.fetch(FetchDescriptor<RoutineExerciseRecord>()).count == 2)
+    }
+
+    /// Proposal apply and undo stage routine edits unsaved and roll the context back when a later step fails. On the
+    /// iOS 27 / macOS 27 SwiftData, that rollback aborted the app when an upsert wrote the routine's fields before
+    /// swapping its exercises; it has to put back the saved routine instead.
+    @Test func unsavedRoutineUpsertRollsBackToTheSavedRoutine() throws {
+        let context = container.mainContext
+        let saved = Routine(name: "Push", exercises: [RoutineExercise(exerciseId: "0025", sets: 3, reps: 8)])
+        try RoutineRepository(context: context, now: clock).upsert(saved)
+        let staged = RoutineRepository(context: context, now: clock, autosave: false)
+        try staged.upsert(Routine(id: saved.id, name: "Push + Arms", emoji: "💪", exercises: [
+            RoutineExercise(exerciseId: "0314", sets: 3, reps: 10),
+        ]))
+
+        context.rollback()
+
+        #expect(!context.hasChanges)
+        let restored = try #require(try RoutineRepository(context: context, now: clock).all().first)
+        #expect(restored.name == "Push")
+        #expect(restored.emoji == nil)
+        #expect(restored.exercises.map(\.exerciseId) == ["0025"])
     }
 
     @Test func routineDeleteIsTombstone() throws {
@@ -160,6 +181,26 @@ import Testing
         let e1RM = try #require(WorkoutMetrics.bestE1RM(sessions[1].entry))
         #expect(abs(e1RM - 106.667) < 0.001)
         #expect(try repo.sessions(exerciseId: "0025", limit: 1).count == 1)
+    }
+
+    @Test func exerciseSessionsCarryTheWorkoutIdNewestFirst() throws {
+        let repo = WorkoutRepository(context: container.mainContext, now: clock)
+        let day = { (offset: Double) in self.clock().addingTimeInterval(offset * 86_400) }
+        let older = Workout(startedAt: day(0), endedAt: day(0), name: "A", entries: [
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 100, reps: 1, done: true)])
+        ])
+        let newer = Workout(startedAt: day(7), endedAt: day(7), name: "B", entries: [
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 90, reps: 5, done: true)]),
+            WorkoutEntry(exerciseId: "0070", sets: [WorkoutSet(weightKg: 20, reps: 10, done: true)]),
+            WorkoutEntry(exerciseId: "0025", sets: [WorkoutSet(weightKg: 85, reps: 6, done: true)])
+        ])
+        try repo.save(older)
+        try repo.save(newer)
+        let sessions = try repo.exerciseSessions(exerciseId: "0025", limit: 10)
+        #expect(sessions.map(\.workoutId) == [newer.id, older.id])
+        #expect(sessions.map(\.date) == [day(7), day(0)])
+        #expect(sessions[0].entry.sets.map(\.reps) == [5, 6])
+        #expect(try repo.exerciseSessions(exerciseId: "0025", limit: 1).map(\.workoutId) == [newer.id])
     }
 
     /// The same exercise in two entries of one workout (e.g. in two Hevy supersets) is ONE progression session:
@@ -265,20 +306,20 @@ import Testing
 
     @Test func bodyweightEntries() throws {
         let repo = BodyRepository(context: container.mainContext, now: clock)
-        try repo.add(BodyweightEntry(date: clock(), weightKg: 81))
-        try repo.add(BodyweightEntry(date: clock().addingTimeInterval(7 * 86_400), weightKg: 81.4))
-        #expect(try repo.latest()?.weightKg == 81.4)
-        #expect(try repo.entries(since: nil).map(\.weightKg) == [81, 81.4])
+        try repo.add(BodyweightEntry(date: clock(), weightKg: 76))
+        try repo.add(BodyweightEntry(date: clock().addingTimeInterval(7 * 86_400), weightKg: 76.4))
+        #expect(try repo.latest()?.weightKg == 76.4)
+        #expect(try repo.entries(since: nil).map(\.weightKg) == [76, 76.4])
     }
 
     @Test func bodyweightDeleteIsTombstone() throws {
         let repo = BodyRepository(context: container.mainContext, now: clock)
         let entry = BodyweightEntry(date: clock(), weightKg: 81)
         try repo.add(entry)
-        try repo.add(BodyweightEntry(date: clock().addingTimeInterval(7 * 86_400), weightKg: 81.4))
+        try repo.add(BodyweightEntry(date: clock().addingTimeInterval(7 * 86_400), weightKg: 76.4))
         try repo.delete(entry.id)
-        #expect(try repo.entries(since: nil).map(\.weightKg) == [81.4])
-        #expect(try repo.latest()?.weightKg == 81.4)
+        #expect(try repo.entries(since: nil).map(\.weightKg) == [76.4])
+        #expect(try repo.latest()?.weightKg == 76.4)
     }
 
     @Test func customExercises() throws {

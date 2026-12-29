@@ -36,6 +36,9 @@ node --test "$ROOT/web/share/share.test.mjs"
 echo "==> Exercise photo matcher (node test)"
 node --test "$ROOT/scripts/map-exercise-photos.test.mjs"
 
+echo "==> 3D exercise matcher (node test)"
+node --test "$ROOT/scripts/map-3d-exercises.test.mjs"
+
 echo "==> wger photos + other-language names mapper (node test)"
 node --test "$ROOT/scripts/map-wger.test.mjs"
 
@@ -50,6 +53,9 @@ node --test "$ROOT/scripts/build-strength-standards.test.mjs"
 
 echo "==> Exercise photo uploader (node test, fake Worker and wrangler)"
 node --test "$ROOT/scripts/upload-photos.test.mjs"
+
+echo "==> Corrections to the exercise text (node test)"
+node --test "$ROOT/scripts/build-exercise-library.test.mjs"
 
 echo "==> Seed generators (node test; drift against the D1 migrations)"
 node --test "$ROOT/scripts/gen-equipment-seed.test.mjs"

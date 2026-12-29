@@ -1,4 +1,5 @@
 import Charts
+import GymCore
 import GymData
 import SwiftUI
 
@@ -18,35 +19,36 @@ enum ChartRange: String, CaseIterable, Identifiable {
     }
 }
 
-/// Line + point chart of bodyweight entries (always kg), with a dashed rule at the goal weight.
+/// Line + point chart of bodyweight entries (stored in kg, plotted in `unit`), with a dashed rule at the goal weight.
 struct BodyweightChart: View {
     let entries: [BodyweightEntry]
     let goalKg: Double?
+    let unit: WeightUnit
 
     var body: some View {
         Chart {
             ForEach(entries) { entry in
-                LineMark(x: .value("Date", entry.date), y: .value("Weight", entry.weightKg))
-                PointMark(x: .value("Date", entry.date), y: .value("Weight", entry.weightKg))
+                LineMark(x: .value("Date", entry.date), y: .value("Weight", UnitConverter.fromKg(entry.weightKg, to: unit)))
+                PointMark(x: .value("Date", entry.date), y: .value("Weight", UnitConverter.fromKg(entry.weightKg, to: unit)))
             }
             if let goalKg {
-                RuleMark(y: .value("Goal", goalKg))
+                RuleMark(y: .value("Goal", UnitConverter.fromKg(goalKg, to: unit)))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
         .foregroundStyle(Theme.accent)
-        .chartYScale(domain: BodyweightChartDomain.yDomain(entries: entries, goalKg: goalKg))
+        .chartYScale(domain: BodyweightChartDomain.yDomain(entries: entries, goalKg: goalKg, unit: unit))
     }
 }
 
 /// Pure y-axis domain for the bodyweight chart: tight around the data and goal line (padded by
-/// 1 kg, rounded outward to the nearest 0.5 kg) so a small trend like 81 → 81.8 kg and a distant
-/// goal line like 85 kg both read clearly, instead of Swift Charts' default auto-scaled axis.
+/// 1 of the unit, rounded outward to the nearest 0.5) so a small trend like 76 → 76.8 and a distant
+/// goal line both read clearly, in the unit the chart plots, instead of Swift Charts' default auto-scaled axis.
 enum BodyweightChartDomain {
-    static func yDomain(entries: [BodyweightEntry], goalKg: Double?) -> ClosedRange<Double> {
-        var values = entries.map(\.weightKg)
-        if let goalKg { values.append(goalKg) }
+    static func yDomain(entries: [BodyweightEntry], goalKg: Double?, unit: WeightUnit) -> ClosedRange<Double> {
+        var values = entries.map { UnitConverter.fromKg($0.weightKg, to: unit) }
+        if let goalKg { values.append(UnitConverter.fromKg(goalKg, to: unit)) }
         guard let minValue = values.min(), let maxValue = values.max() else { return 0...1 }
         let lower = niceRound(minValue - 1, .down)
         let upper = niceRound(maxValue + 1, .up)

@@ -1,0 +1,199 @@
+{
+  "$comment": "Our corrections to instructions in exercises-dataset that contradict the exercise itself, by exercise id. scripts/build-exercise-library.mjs applies them. from is the dataset's text: when it no longer matches, the build stops and the correction has to be looked at again.",
+  "0038": {
+    "why": "a drag curl moves the elbows back and keeps the bar close to the body; the text described an ordinary curl",
+    "steps": [
+      { "step": 3,
+        "from": "Keeping your upper arms stationary, curl the barbell up towards your chest by contracting your biceps.",
+        "to": "Pull your elbows back and curl the barbell up close to your body, until it reaches your upper stomach." }
+    ]
+  },
+  "0120": {
+    "why": "lifting to the chin raises the elbows above the shoulders",
+    "steps": [
+      { "step": 3,
+        "from": "Keeping your back straight and core engaged, exhale and lift the barbell straight up towards your chin, leading with your elbows.",
+        "to": "Keeping your back straight and core engaged, exhale and lift the barbell straight up close to your body, leading with your elbows, until your elbows are at shoulder height." }
+    ]
+  },
+  "0175": {
+    "why": "the exercise faces the machine, with the rope beside the head",
+    "steps": [
+      { "step": 1,
+        "from": "Attach a rope handle to a high pulley and kneel down facing away from the machine.",
+        "to": "Attach a rope handle to a high pulley and kneel down facing the machine." },
+      { "step": 2,
+        "from": "Hold the rope handle with both hands and place it behind your head, keeping your elbows out to the sides.",
+        "to": "Hold the rope handle with both hands and keep your hands beside your head throughout the movement." }
+    ]
+  },
+  "0246": {
+    "why": "pulling to the chin raises the elbows above the shoulders",
+    "steps": [
+      { "step": 3,
+        "from": "Pull the cable attachment straight up towards your chin, leading with your elbows.",
+        "to": "Pull the cable attachment straight up close to your body, leading with your elbows, until your elbows are at shoulder height." }
+    ]
+  },
+  "0251": {
+    "why": "a chest dip leans forward with the knees bent, and stops with the shoulders level with the elbows",
+    "steps": [
+      { "step": 1,
+        "from": "Position yourself on parallel bars with your arms fully extended and your body straight.",
+        "to": "Position yourself on parallel bars with your arms fully extended, your knees bent and your feet behind you." },
+      { "step": 2,
+        "from": "Lower your body by bending your elbows until your shoulders are below your elbows.",
+        "to": "Lean your torso forward and lower your body by bending your elbows until your shoulders are level with your elbows." }
+    ]
+  },
+  "0284": {
+    "why": "a donkey calf raise is done bent forward; the text described an upright one",
+    "steps": [
+      { "step": 2,
+        "from": "Place your hands on a stable support, such as a wall or railing, for balance.",
+        "to": "Bend forward at your hips and place your hands on a stable support in front of you, such as a high bench." }
+    ]
+  },
+  "0312": {
+    "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
+    "steps": [
+      { "step": 2,
+        "from": "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "to": "Keep your elbows close to your torso and your palms facing each other throughout the movement." }
+    ]
+  },
+  "0313": {
+    "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
+    "steps": [
+      { "step": 2,
+        "from": "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "to": "Keep your elbows close to your torso and your palms facing each other throughout the movement." }
+    ]
+  },
+  "0370": {
+    "why": "a hammer curl keeps the palms facing each other; turning them forward makes it an ordinary curl",
+    "steps": [
+      { "step": 2,
+        "from": "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "to": "Keep your elbows close to your torso and your palms facing each other throughout the movement." }
+    ]
+  },
+  "0437": {
+    "why": "lifting to the chin raises the elbows above the shoulders",
+    "steps": [
+      { "step": 3,
+        "from": "Keeping your back straight and your core engaged, exhale and lift the dumbbells straight up towards your chin, leading with your elbows.",
+        "to": "Keeping your back straight and your core engaged, exhale and lift the dumbbells up and slightly apart, leading with your elbows, until your elbows are at shoulder height." }
+    ]
+  },
+  "0490": {
+    "why": "a close grip is narrower than the shoulders",
+    "steps": [
+      { "step": 1,
+        "from": "Place your hands on an elevated surface, such as a bench or step, slightly wider than shoulder-width apart.",
+        "to": "Place your hands on an elevated surface, such as a bench or step, closer together than shoulder-width apart." }
+    ]
+  },
+  "0494": {
+    "why": "the reverse grip was missing, and it needs a bar to hold",
+    "steps": [
+      { "step": 1,
+        "from": "Place your hands on the edge of a bench or elevated surface, slightly wider than shoulder-width apart.",
+        "to": "Grasp a low, fixed bar with an underhand grip, hands about shoulder-width apart." },
+      { "step": 3,
+        "from": "Lower your chest towards the bench by bending your elbows, keeping them close to your sides.",
+        "to": "Lower your chest towards the bar by bending your elbows, keeping them close to your sides." }
+    ]
+  },
+  "0581": {
+    "why": "the machine's high handles are upright, and the feet stand on the floor",
+    "steps": [
+      { "step": 1,
+        "from": "Adjust the seat height and foot platform to a comfortable position.",
+        "to": "Adjust the seat height and thigh pad to a comfortable position." },
+      { "step": 2,
+        "from": "Sit on the machine with your chest against the pad and your feet flat on the foot platform.",
+        "to": "Sit on the machine with your chest against the pad and your feet flat on the floor." },
+      { "step": 3,
+        "from": "Grasp the handles with an overhand grip, slightly wider than shoulder-width apart.",
+        "to": "Grasp the upright handles with your palms facing each other." }
+    ]
+  },
+  "0594": {
+    "why": "on this machine the weight rests on the thighs, with the knees at about 90 degrees",
+    "steps": [
+      { "step": 1,
+        "from": "Adjust the seat height so that your knees are slightly bent and your feet are flat on the footplate.",
+        "to": "Sit on the machine with your knees bent at about 90 degrees and the pad resting on your lower thighs." },
+      { "step": 3,
+        "from": "Grasp the handles or the sides of the seat for stability.",
+        "to": "Grasp the handles or the pad for stability." }
+    ]
+  },
+  "0599": {
+    "why": "on a seated leg curl the legs lie on top of the lever and press it down and back",
+    "steps": [
+      { "step": 2,
+        "from": "Place your lower legs under the padded lever, just above your ankles.",
+        "to": "Place your lower legs on top of the padded lever, just above your ankles." },
+      { "step": 4,
+        "from": "Keeping your upper legs stationary, exhale and curl your legs up as far as possible.",
+        "to": "Keeping your upper legs stationary, exhale and curl your legs down and back as far as possible." },
+      { "step": 6,
+        "from": "Inhale and slowly lower the lever back to the starting position.",
+        "to": "Inhale and slowly let the lever rise back to the starting position." }
+    ]
+  },
+  "0603": {
+    "why": "shoulder press machines differ in their handles, and many turn the palms partly inward",
+    "steps": [
+      { "step": 2,
+        "from": "Grasp the handles with an overhand grip and position your hands at shoulder level.",
+        "to": "Grasp the handles and position your hands at shoulder level." }
+    ]
+  },
+  "0631": {
+    "why": "a muscle-up keeps the overhand grip and ends in a press above the bar",
+    "steps": [
+      { "step": 3,
+        "from": "As you reach the top of the movement, transition your grip so that your palms are facing towards you.",
+        "to": "As your chest reaches the bar, lean forward over it, keeping your palms facing away from you." },
+      { "step": 4,
+        "from": "Continue pulling yourself up until your chest is above the bar and your arms are fully flexed.",
+        "to": "Press yourself up until your chest is well above the bar and your arms are almost straight." }
+    ]
+  },
+  "0688": {
+    "why": "a scapular pull-up keeps the arms straight; pulling up to the bar is an ordinary pull-up",
+    "steps": [
+      { "step": 3,
+        "from": "Engage your back muscles and pull your body up towards the bar, focusing on squeezing your shoulder blades together.",
+        "to": "Keeping your arms straight, squeeze your shoulder blades down and together so that your body rises slightly." }
+    ]
+  },
+  "0861": {
+    "why": "the usual handle is a V-handle, held with the palms facing each other",
+    "steps": [
+      { "step": 2,
+        "from": "Grasp the handles with an overhand grip, keeping your back straight and your shoulders relaxed.",
+        "to": "Grasp the V-handle with your palms facing each other, keeping your back straight and your shoulders relaxed." },
+      { "step": 3,
+        "from": "Pull the handles towards your body, squeezing your shoulder blades together.",
+        "to": "Pull the handle towards your body, squeezing your shoulder blades together." },
+      { "step": 4,
+        "from": "Pause for a moment at the peak of the movement, then slowly release the handles back to the starting position.",
+        "to": "Pause for a moment at the peak of the movement, then slowly release the handle back to the starting position." }
+    ]
+  },
+  "1489": {
+    "why": "in a sissy squat the heels rise and the torso leans back",
+    "steps": [
+      { "step": 3,
+        "from": "Slowly lower your body by bending your knees and leaning back, keeping your torso upright.",
+        "to": "Rise onto the balls of your feet and slowly lower your body by bringing your knees forward and leaning your torso back." },
+      { "step": 5,
+        "from": "Pause for a moment, then push through your heels to return to the starting position.",
+        "to": "Pause for a moment, then push through the balls of your feet to return to the starting position." }
+    ]
+  }
+}

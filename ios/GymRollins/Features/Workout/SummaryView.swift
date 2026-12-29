@@ -1,22 +1,30 @@
 import GymCore
 import SwiftUI
 
-/// Post-workout recap: a duration/sets/volume/records stat grid, any new personal records, and a
-/// line per exercise. "Done" ends the session and closes the workout cover.
+/// Post-workout recap: a duration/sets/volume/records stat grid, any new personal records, what the workout added to
+/// its gym's equipment, and a line per exercise. "Done" ends the session and closes the workout cover.
 struct SummaryView: View {
     let summary: WorkoutSummary
     let workout: Workout
+    var learned: LearnedEquipment? = nil
     let done: () -> Void
     @Environment(AppEnvironment.self) private var env
+    @State private var recordsExercise: String?
+
+    /// Records this workout set, from the whole history. `summary.records` is only the saved (older-format) copy.
+    private var newRecords: [NewRecord] { env.recordBook().newRecords(in: workout.id) }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let records = newRecords
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                statGrid
+                statGrid(recordCount: records.count)
                 CalorieCard(estimate: env.calories.estimate(workout), healthStatus: env.health.exportStatus(for: workout),
                             prefix: "summary")
-                if !summary.records.isEmpty { recordsCard }
+                if !records.isEmpty { recordsCard(records) }
+                if let learned { learnedCard(learned) }
                 SummaryInsightsSection(workout: workout)
                 exerciseList
             }
@@ -25,6 +33,9 @@ struct SummaryView: View {
             .padding(.bottom, 110)
         }
         .background(Theme.background)
+        .sheet(isPresented: Binding(get: { recordsExercise != nil }, set: { if !$0 { recordsExercise = nil } })) {
+            if let id = recordsExercise { NavigationStack { ExerciseRecordsScreen(exerciseId: id) } }
+        }
         .safeAreaInset(edge: .bottom) {
             PrimaryGlassButton(title: "Done", identifier: "summary.done", action: done)
                 .padding(.horizontal, Theme.gutter)
@@ -56,19 +67,23 @@ struct SummaryView: View {
 
     // MARK: Stat grid
 
-    private var statGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+    /// Two tiles a row; one at accessibility sizes, where a value such as "4,650 lb" would not fit half the width.
+    private func statGrid(recordCount: Int) -> some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())]
+                                                           : [GridItem(.flexible()), GridItem(.flexible())]
+        return LazyVGrid(columns: columns, spacing: 8) {
             stat(label: "Duration", value: DurationFormatter.clock(summary.durationSeconds), identifier: "summary.duration")
             stat(label: "Sets", value: "\(summary.workingSets)", identifier: "summary.sets")
             stat(label: "Volume", value: volumeText, identifier: "summary.volume")
-            stat(label: "Records", value: "\(summary.records.count)", identifier: "summary.records", tint: Theme.record)
+            stat(label: "Records", value: "\(recordCount)", identifier: "summary.records", tint: Theme.record)
         }
     }
 
     private func stat(label: String, value: String, identifier: String, tint: Color = Theme.textPrimary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(Theme.textSecondary)
-            Text(value).font(Theme.display(28)).foregroundStyle(tint).accessibilityIdentifier(identifier)
+            Text(RecordsText.unbroken(value)).font(Theme.number(28)).foregroundStyle(tint)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(identifier)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -76,20 +91,18 @@ struct SummaryView: View {
     }
 
     private var volumeText: String {
-        summary.volumeKg >= 1_000
-            ? String(format: "%.1f t", summary.volumeKg / 1_000)
-            : "\(WeightFormatter.number(summary.volumeKg)) kg"
+        WeightFormatter.volume(kg: summary.volumeKg, unit: env.profile.unit)
     }
 
     // MARK: Records
 
-    private var recordsCard: some View {
+    private func recordsCard(_ records: [NewRecord]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("NEW RECORDS")
                 .font(.footnote.weight(.bold))
                 .kerning(0.7)
                 .foregroundStyle(Theme.record)
-            ForEach(Array(summary.records.enumerated()), id: \.offset) { index, record in
+            ForEach(Array(records.enumerated()), id: \.offset) { index, record in
                 recordRow(record, index: index)
             }
         }
@@ -101,45 +114,72 @@ struct SummaryView: View {
         }
     }
 
-    private func recordRow(_ record: PersonalRecord, index: Int) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(exerciseName(record.exerciseId)) \u{00B7} \(kindLabel(record.kind))")
+    private func recordRow(_ record: NewRecord, index: Int) -> some View {
+        let line = RecordsText.summaryLine(record, unit: env.profile.unit)
+        return Button { recordsExercise = record.exerciseId } label: {
+            let title = VStack(alignment: .leading, spacing: 2) {
+                Text(exerciseName(record.exerciseId))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
-                Text(detail(record)).font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(line.detail).font(.caption).foregroundStyle(Theme.textSecondary)
             }
+            let value = Text(RecordsText.unbroken(line.value)).font(Theme.number(17)).foregroundStyle(Theme.record)
+                .fixedSize(horizontal: false, vertical: true)
+            let chevron = Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
+            // Beside each other while they fit; at accessibility sizes the value goes under the text, so neither is
+            // squeezed into a sliver where words break.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
+                        VStack(alignment: .leading, spacing: 6) {
+                            title
+                            value
+                        }
+                        Spacer(minLength: 8)
+                        chevron
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "trophy.fill").foregroundStyle(Theme.record)
+                        title
+                        Spacer(minLength: 8)
+                        value
+                        chevron
+                    }
+                }
+            }
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("summary.record.\(index)")
-    }
-
-    private func kindLabel(_ kind: RecordKind) -> String {
-        switch kind {
-        case .e1RM: "est. 1RM"
-        case .repsAtWeight: "rep record"
-        case .volume: "volume"
-        }
-    }
-
-    private func detail(_ record: PersonalRecord) -> String {
-        switch record.kind {
-        case .e1RM:
-            let kg = record.valueKg ?? 0
-            let prev = record.previousKg ?? 0
-            return "\(WeightFormatter.number(kg)) kg (\(WeightFormatter.number(UnitConverter.fromKg(kg, to: .lb))) lb), " +
-                "up from \(WeightFormatter.number(prev))"
-        case .repsAtWeight:
-            return "\(record.reps ?? 0) reps @ \(WeightFormatter.format(kg: record.weightKg ?? 0, unit: env.profile.unit))"
-        case .volume:
-            let kg = record.valueKg ?? 0
-            let prev = record.previousKg ?? 0
-            return "\(WeightFormatter.number(kg)) kg, up from \(WeightFormatter.number(prev)) kg"
-        }
     }
 
     private func exerciseName(_ id: String) -> String {
         DisplayName.of(env.library.exercise(id)?.name ?? id)
+    }
+
+    // MARK: Gym equipment
+
+    /// "Added to Garage: Dumbbells (25 · 30 lb), Cable station": the gym's list grew from what was done there.
+    private func learnedCard(_ learned: LearnedEquipment) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "dumbbell.fill").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Added to \(learned.gymName): \(learned.label(unit: env.profile.unit))")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("From the exercises you did there. Change it on the gym's equipment screen.")
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Theme.card, in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("summary.gymEquipment")
     }
 
     // MARK: Per-exercise lines

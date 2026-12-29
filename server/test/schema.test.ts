@@ -21,6 +21,19 @@ describe('the D1 schema', () => {
     expect(bad).toBe(0)
   })
 
+  it('corrects instructions and one requirement of the seeded library (migration 0015)', async () => {
+    const steps = async (id: string) => JSON.parse(
+      (await env.DB.prepare('SELECT st FROM exercises WHERE id = ?1').bind(id).first<{ st: string }>())!.st) as string[]
+    const row = await steps('0861')
+    expect(row).toHaveLength(5)
+    expect(row[1]).toMatch(/^Grasp the V-handle with your palms facing each other/)
+    const groups = async (id: string) => (await env.DB.prepare('SELECT groups FROM exercise_requirements WHERE exercise_id = ?1')
+      .bind(id).first<{ groups: string }>())!.groups
+    expect(await groups('0494')).toBe('[["power-rack","smith-machine"]]')
+    expect(await groups('0494')).toBe(await groups('0499'))
+    expect((await steps('0120'))[2]).toMatch(/until your elbows are at shoulder height\.$/)
+  })
+
   it('enforces foreign keys', async () => {
     expect(await env.DB.prepare('PRAGMA foreign_keys').first()).toEqual({ foreign_keys: 1 })
   })
@@ -100,7 +113,7 @@ describe('the D1 schema', () => {
 
   it.each([
     'workouts_cap', 'bodyweight_cap', 'routines_cap', 'custom_exercises_cap', 'exercise_prefs_cap', 'proposals_cap',
-    'gyms_total_cap', 'gym_equipment_total_cap',
+    'gyms_total_cap', 'gym_equipment_total_cap', 'health_activities_cap', 'activity_days_cap',
   ])("%s finds the row and the account's count through primary keys, never by counting", async (name) => {
     const { sql } = (await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?1")
       .bind(name).first<{ sql: string }>())!
@@ -149,5 +162,12 @@ describe('the D1 schema', () => {
     const plan = await env.DB.prepare("EXPLAIN QUERY PLAN DELETE FROM workout_entries WHERE workout_id = 'x'")
       .all<{ detail: string }>()
     expect(plan.results.map((r) => r.detail).join('\n')).toMatch(/USING (COVERING )?INDEX workout_entries_workout/)
+  })
+
+  it("finds a deleted workout's measured numbers through workout_measurements_workout (plan 40)", async () => {
+    const plan = await env.DB.prepare("EXPLAIN QUERY PLAN DELETE FROM workout_measurements WHERE workout_id = 'x'")
+      .all<{ detail: string }>()
+    expect(plan.results.map((r) => r.detail).join('\n'))
+      .toMatch(/USING (COVERING )?INDEX workout_measurements_workout/)
   })
 })

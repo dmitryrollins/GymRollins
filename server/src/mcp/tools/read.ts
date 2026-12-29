@@ -5,6 +5,7 @@ import { exerciseMap, ownerUnit, preferenceMap, WEEKDAYS } from './common.ts'
 import {
   clamp,
   daysBefore,
+  displayVolume,
   isoDate,
   parseBound,
   round,
@@ -14,6 +15,7 @@ import {
   weight,
   workingSets,
 } from './format.ts'
+import { listedMeasurement, measuredText, measurementsFor } from './measured.ts'
 import { requireReads, switchedOff, withheld } from './permissions.ts'
 import { compact, ok, type ToolCtx, ToolError, type ToolResult } from './result.ts'
 
@@ -28,7 +30,10 @@ export async function getProfile({ db }: ToolCtx): Promise<ToolResult> {
   // With "Read your plan and profile" off, the profile is withheld, not unsaved: say so, with the read switches.
   // Either way the agent learns whether its changes apply without a review (the instructions tell it to check).
   if ((await switchedOff(db, 'plan')).length > 0) {
-    const [{ plan, workouts, body, gyms }, autoApply] = await Promise.all([db.readPermissions(), db.autoApply()])
+    const [{ plan, workouts, body, gyms, activity }, autoApply] = await Promise.all([
+      db.readPermissions(),
+      db.autoApply(),
+    ])
     return ok({
       profile: withheld(['plan'], 'The profile'),
       permissions: {
@@ -36,6 +41,7 @@ export async function getProfile({ db }: ToolCtx): Promise<ToolResult> {
         read_workouts: workouts,
         read_body: body,
         read_gyms: gyms,
+        read_activity: activity,
         auto_apply: autoApply,
       },
     })
@@ -68,6 +74,7 @@ export async function getProfile({ db }: ToolCtx): Promise<ToolResult> {
       read_workouts: p.mcp_read_workouts,
       read_body: p.mcp_read_body,
       read_gyms: p.mcp_read_gyms,
+      read_activity: p.mcp_read_activity ?? true,
       propose: p.mcp_propose,
       auto_apply: p.mcp_auto_apply,
       log_workouts: p.mcp_log_workouts ?? false,
@@ -141,13 +148,15 @@ const byPosition = <T extends { position: number }>(xs: T[]): T[] =>
 
 function workoutSummary(w: WorkoutRow, names: Map<string, ExerciseRow>, unit: WeightUnit) {
   const entries = byPosition(w.workout_entries)
+  const volumeKg = entries.reduce((v, e) => v + setVolumeKg(e.workout_sets), 0)
   return {
     id: w.id,
     date: isoDate(w.started_at),
     name: w.name,
     duration_min: durationMin(w),
     working_sets: entries.reduce((n, e) => n + workingSets(e.workout_sets).length, 0),
-    volume_kg: round(entries.reduce((v, e) => v + setVolumeKg(e.workout_sets), 0), 1),
+    volume_kg: round(volumeKg, 1),
+    volume_display: displayVolume(volumeKg, unit),
     top_sets: entries.flatMap((e) => {
       const top = topSet(e.workout_sets)
       if (!top) return []
@@ -173,13 +182,20 @@ export async function listWorkouts(
     ownerUnit(db),
     db.workouts({ since: since.toISOString(), until: until?.toISOString(), limit }),
   ])
-  const names = await exerciseMap(db, rows.flatMap((w) => w.workout_entries.map((e) => e.exercise_id)))
+  const [names, measured] = await Promise.all([
+    exerciseMap(db, rows.flatMap((w) => w.workout_entries.map((e) => e.exercise_id))),
+    measurementsFor(db, rows.map((w) => w.id)),
+  ])
   return ok({
     unit,
     since: since.toISOString(),
     until: until?.toISOString() ?? null,
     count: rows.length,
-    workouts: rows.map((w) => workoutSummary(w, names, unit)),
+    ...(measured.withheld ? { withheld: measured.withheld } : {}),
+    workouts: rows.map((w) => ({
+      ...workoutSummary(w, names, unit),
+      ...listedMeasurement(measured.byId.get(w.id)),
+    })),
   })
 }
 
@@ -212,8 +228,12 @@ export async function getWorkout({ db }: ToolCtx, args: { id: string }): Promise
   await requireReads(db, 'workouts')
   const [unit, w] = await Promise.all([ownerUnit(db), db.workout(args.id)])
   if (!w) throw new ToolError('Workout not found. Use list_workouts to find workout ids.')
-  const names = await exerciseMap(db, w.workout_entries.map((e) => e.exercise_id))
+  const [names, measured] = await Promise.all([
+    exerciseMap(db, w.workout_entries.map((e) => e.exercise_id)),
+    measurementsFor(db, [w.id]),
+  ])
   const summary = workoutSummary(w, names, unit)
+  const m = measured.byId.get(w.id)
   return ok(compact({
     id: w.id,
     date: summary.date,
@@ -224,8 +244,11 @@ export async function getWorkout({ db }: ToolCtx, args: { id: string }): Promise
     duration_min: summary.duration_min,
     working_sets: summary.working_sets,
     volume_kg: summary.volume_kg,
+    volume_display: summary.volume_display,
+    measured: m === undefined ? null : measuredText(m),
     unit,
     entries: byPosition(w.workout_entries).map((e) => entryDetail(e, names, unit)),
+    withheld: measured.withheld,
   }))
 }
 

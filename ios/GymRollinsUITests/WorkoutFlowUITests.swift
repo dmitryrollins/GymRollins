@@ -31,7 +31,7 @@ final class WorkoutFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["logging.rest"].waitForExistence(timeout: 3))
         app.buttons["logging.rest.skip"].tap()
 
-        // Plate calculator for the 135 lb working weight: 45 lb bar + one 45 lb plate each side
+        // Plate calculator for the 155 lb working weight: 45 lb bar + a 45 and a 10 lb plate each side
         app.buttons["logging.chip.plates"].tap()
         XCTAssertTrue(app.buttons["plates.target.working.1"].waitForExistence(timeout: 3))
         app.buttons["plates.target.working.1"].tap()
@@ -45,7 +45,7 @@ final class WorkoutFlowUITests: XCTestCase {
         // Waits for the dismiss animation to finish so the set timeline below is hittable again.
         XCTAssertTrue(app.buttons["plates.done"].waitForNonExistence(timeout: 3))
 
-        // Beat last session: 10 reps at 135 on every working set -> records. Consecutive rows are
+        // Beat last session: 10 reps at 155 on every working set -> records. Consecutive rows are
         // edited on the same screen; see testEditConsecutiveFieldsWithoutLeavingScreen.
         for index in 2...4 {
             app.textFields["logging.set.\(index).reps"].clearAndType("10")
@@ -64,6 +64,28 @@ final class WorkoutFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["summary.record.0"].exists)
         app.buttons["summary.done"].tapCenter()
         XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 5))
+    }
+
+    /// A workout that beats the seeded bench history lists its records; a row opens that exercise's records.
+    func testSummaryRecordOpensRecords() {
+        let app = launch()
+        app.startWorkout()
+        app.openExercise("0025")
+        for index in 2...4 {
+            app.textFields["logging.set.\(index).reps"].clearAndType("10")
+        }
+        app.dismissKeyboardIfPresent()
+        app.buttons["logging.logAll"].tapCenter()
+        app.openNextExercise()
+        app.backToOverview()
+        app.buttons["workout.finish"].tapCenter()
+        XCTAssertTrue(app.buttons["finish.discardEmpty"].waitForExistence(timeout: 3))
+        app.buttons["finish.discardEmpty"].tap()
+
+        let row = app.buttons["summary.record.0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["records.top.e1RM"].waitForExistence(timeout: 5))
     }
 
     /// Edits reps then weight on one row, then consecutive rows, all on one LoggingView instance

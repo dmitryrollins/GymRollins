@@ -2,8 +2,8 @@ import GymCore
 import GymData
 import SwiftUI
 
-/// Body tab: a switch under the title picks one of three sections.
-/// Muscles: muscle recovery and weekly sets. Weight: the 81 → 85 kg goal card with progress/trend, a range-filtered
+/// Body tab: a switch under the header picks one of three sections.
+/// Muscles: muscle recovery and weekly sets. Weight: the start → goal weight card with progress/trend, a range-filtered
 /// bodyweight chart and the weigh-in list (swipe to delete). Strength: an "Est. 1RM" card for the most-logged lifts
 /// and strength levels (squat/bench/deadlift).
 struct BodyView: View {
@@ -11,11 +11,12 @@ struct BodyView: View {
     @State private var entries: [BodyweightEntry] = []
     @State private var topLifts: [LiftTrend] = []
     @State private var range: ChartRange = .month
-    /// The section of the switch under the title; kept across launches, Muscles the first time.
+    /// The section of the switch under the header; kept across launches, Muscles the first time.
     @AppStorage("bodySection") private var section: BodySection = .muscles
     @State private var showAddWeighIn = false
     /// Exercise id pushed from the strength-level card.
     @State private var strengthHistory: String?
+    @State private var showSettings = false
 
     private var unit: WeightUnit { env.profile.unit }
     private var trend: BodyTrend {
@@ -38,10 +39,6 @@ struct BodyView: View {
         NavigationStack {
             List {
                 Section {
-                    DisplayTitle(text: "Body", size: 44)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(Self.rowInsets())
                     sectionPicker
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -55,7 +52,9 @@ struct BodyView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .fixedHeader { TabHeader(title: "Body", prefix: "body") { showSettings = true } }
             .background(Theme.background)
+            .navigationDestination(isPresented: $showSettings) { SettingsView() }
             .navigationDestination(for: String.self) { ExerciseHistoryView(exerciseId: $0) }
             .navigationDestination(item: $strengthHistory) { ExerciseHistoryView(exerciseId: $0) }
             .sheet(isPresented: $showAddWeighIn) {
@@ -103,7 +102,7 @@ struct BodyView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(Self.rowInsets())
-                BodyweightChart(entries: filteredEntries, goalKg: env.profile.goalWeightKg)
+                BodyweightChart(entries: filteredEntries, goalKg: env.profile.goalWeightKg, unit: unit)
                     .frame(height: 160)
                     .accessibilityIdentifier("body.chart")
                     .listRowBackground(Color.clear)
@@ -156,9 +155,16 @@ struct BodyView: View {
                     }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Text(startText).font(Theme.display(44)).foregroundStyle(Theme.textPrimary)
+                    // The start weight carries its unit on screen as the goal does, so what is read out is what is seen.
+                    HStack(alignment: .lastTextBaseline, spacing: 4) {
+                        Text(startText).font(Theme.number(44)).foregroundStyle(Theme.textPrimary)
+                        if trend.currentKg ?? trend.startKg != nil {
+                            Text(unit.rawValue).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                     Text("\u{2192}").font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    Text(goalText).font(Theme.display(44)).foregroundStyle(Theme.accent)
+                    Text(goalText).font(Theme.number(44)).foregroundStyle(Theme.accent)
                 }
                 ProgressView(value: trend.progress)
                     .tint(Theme.accent)
@@ -171,23 +177,23 @@ struct BodyView: View {
     }
 
     private var startText: String {
-        (trend.currentKg ?? trend.startKg).map(WeightFormatter.number) ?? "\u{2014}"
+        (trend.currentKg ?? trend.startKg).map(number) ?? "\u{2014}"
     }
 
     private var goalText: String {
         guard let goal = env.profile.goalWeightKg else { return "\u{2014}" }
-        return "\(WeightFormatter.number(goal)) kg"
+        return "\(number(goal)) \(unit.rawValue)"
     }
 
     @ViewBuilder
     private var trendLine: some View {
         if let weekly = trend.weeklyChangeKg {
             let projectedText = trend.projectedGoalDate.map { " \u{00B7} on track for \(Self.dayMonth($0))" } ?? ""
-            Text("\(signed(weekly)) kg / week\(projectedText)")
+            Text("\(signed(weekly)) \(unit.rawValue) / week\(projectedText)")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("body.trend")
         } else if let required = trend.requiredWeeklyKg, let goalDate = env.profile.goalDate {
-            Text("Need \(signed(required)) kg / week to hit \(Self.dayMonth(goalDate))")
+            Text("Need \(signed(required)) \(unit.rawValue) / week to hit \(Self.dayMonth(goalDate))")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("body.trend")
         } else if entries.isEmpty {
@@ -201,8 +207,11 @@ struct BodyView: View {
         }
     }
 
+    /// A kg weight as the profile's unit writes it, one decimal at most.
+    private func number(_ kg: Double) -> String { WeightFormatter.number(UnitConverter.fromKg(kg, to: unit)) }
+
     private func signed(_ kg: Double) -> String {
-        let n = WeightFormatter.number(abs(kg))
+        let n = number(abs(kg))
         return kg < 0 ? "-\(n)" : "+\(n)"
     }
 
@@ -233,7 +242,7 @@ struct BodyView: View {
     private func rowText(_ entry: BodyweightEntry) -> String {
         let date = entry.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         let source = entry.source == .appleHealth ? " \u{00B7} Apple Health" : ""
-        return "\(date) \u{00B7} \(WeightFormatter.number(entry.weightKg)) kg\(source)"
+        return "\(date) \u{00B7} \(number(entry.weightKg)) \(unit.rawValue)\(source)"
     }
 
     private func deleteEntries(_ offsets: IndexSet) {
@@ -257,7 +266,7 @@ struct BodyView: View {
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
                             HStack(spacing: 4) {
-                                Text("e1RM \(WeightFormatter.number(lift.currentKg)) kg")
+                                Text("e1RM \(number(lift.currentKg)) \(unit.rawValue)")
                                     .font(.footnote).foregroundStyle(Theme.textSecondary)
                                 if let arrow = arrow(lift) {
                                     Image(systemName: arrow.icon).font(.caption).foregroundStyle(arrow.color)

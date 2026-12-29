@@ -4,7 +4,7 @@
 The app's privacy manifest. App Store Connect refuses an upload that uses a required-reason API without a reason:
 - UserDefaults (CA92.1): settings and one-time flags the app reads back itself (@AppStorage, UserDefaults.standard).
 - File timestamps (C617.1): ExercisePhotoStore reads the modification dates of its own cached photos, in the app's
-  container, to trim the cache oldest first.
+  container, to trim the cache oldest first. Exercise3DStore does the same with its downloaded 3D exercise files.
 No tracking. The data the app collects is declared in App Store Connect's App Privacy answers.
 -->
 <plist version="1.0">

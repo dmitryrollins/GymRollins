@@ -15,6 +15,7 @@ import {
   listWorkouts,
   searchExercises,
 } from './read.ts'
+import { getActivity } from './activity.ts'
 import { getGymEquipment, listGyms } from './gyms.ts'
 import { getTrainingInsights } from './insights.ts'
 import { getStrengthLevels } from './strength.ts'
@@ -86,7 +87,8 @@ export const TOOL_SPECS = [
     title: 'List workouts',
     description:
       `List logged workouts newest first with duration, working sets, volume and the top set per ` +
-      `exercise. Defaults to the last 12 weeks. ${UNITS}`,
+      'exercise, and active_kcal, avg_hr and effort (1–10 with its word) when Apple Health measured them. ' +
+      `Defaults to the last 12 weeks. ${UNITS}`,
     input: schemas.listWorkouts,
     annotations: READ,
     run: (ctx, a) => listWorkouts(ctx, a),
@@ -96,7 +98,10 @@ export const TOOL_SPECS = [
     title: 'Get workout',
     description:
       'Get one workout with every exercise and set (warm-ups are flagged). A set has `rir` (reps left in the ' +
-      'tank: 0 = failure, 4 = 4 or more) and/or `rpe` when the owner logged how hard it was. ' + UNITS,
+      'tank: 0 = failure, 4 = 4 or more) and/or `rpe` when the owner logged how hard it was. `measured` says what ' +
+      "Apple Health recorded during it: the Apple Watch's or an Apple Workout recording's time, active and total " +
+      'kcal, average and maximum heart rate, the heart rate 2 minutes after, and the effort (1–10). It shows ' +
+      'only if the owner allowed agents to read activity from Apple Health. ' + UNITS,
     input: schemas.byId,
     annotations: READ,
     run: (ctx, a) => getWorkout(ctx, a),
@@ -129,7 +134,8 @@ export const TOOL_SPECS = [
     description:
       "The app's insights: recovery % per muscle group (16 groups) from recent hard sets, which groups are " +
       "fresh, hard sets per muscle this week (Mon–Sun in time_zone, default UTC) against the owner's weekly " +
-      'target ranges, and the weekly workout streak. Use it to pick muscles to train or to judge weekly volume. ' +
+      'target ranges, and the weekly workout streak (outside workouts from Apple Health count while the owner lets ' +
+      'agents read activity). Use it to pick muscles to train or to judge weekly volume. ' +
       'Only works if the owner allowed agents to read workouts and the plan.',
     input: schemas.insights,
     annotations: READ,
@@ -180,6 +186,20 @@ export const TOOL_SPECS = [
     input: schemas.bodyweight,
     annotations: READ,
     run: (ctx, a) => getBodyweight(ctx, a),
+  }),
+  spec({
+    name: 'get_activity',
+    title: 'Get activity from Apple Health',
+    description:
+      "The owner's activity outside GymRollins, from Apple Health, for the last `days` days (1–84, default 28): " +
+      'workouts other apps or the Apple Watch recorded (walks, runs, rides, classes), newest first and at most 60, ' +
+      'and steps, move kcal, exercise minutes and stand hours per day and per Monday–Sunday week in time_zone ' +
+      '(default UTC). A workout recorded during a GymRollins workout carries during_workout_id: it is that session, ' +
+      'measured. Copies of one session from two apps are listed once. Check it before planning hard leg or ' +
+      'conditioning days. Only works if the owner allowed agents to read activity from Apple Health.',
+    input: schemas.activity,
+    annotations: READ,
+    run: (ctx, a) => getActivity(ctx, a),
   }),
   spec({
     name: 'search_exercises',

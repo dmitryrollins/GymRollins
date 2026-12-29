@@ -12,15 +12,12 @@ struct ExerciseDetailView: View {
         if let ex = env.library.exercise(exerciseId) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // 3:2 like the upstream photos, so the card doesn't jump when a photo replaces the icon.
-                    ExercisePhotoView(exercise: ex, iconSize: 120, showsCredit: true)
-                        .aspectRatio(3 / 2, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .background(Theme.card)
-                        .clipShape(.rect(cornerRadius: 24))
+                    ExerciseMediaCard(exercise: ex, env: env)
+                        .id(ex.id) // another exercise starts fresh: its own files, form and pause
                     Text(DisplayName.of(ex.name)).font(Theme.display(34))
                         .accessibilityIdentifier("detail.title")
                     if let error { Text(error).foregroundStyle(Theme.destructive) }
+                    historyRow
                     Picker("Section", selection: $tab) {
                         Text("Instructions").tag(0)
                         Text("Muscles").tag(1)
@@ -58,6 +55,32 @@ struct ExerciseDetailView: View {
         }
     }
 
+    /// Leads to the exercise's history, trends and records; hidden until it has been done.
+    @ViewBuilder
+    private var historyRow: some View {
+        if let records = env.recordBook().exercises[exerciseId], records.sessionCount > 0 {
+            NavigationLink { ExerciseHistoryView(exerciseId: exerciseId) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("History and records").font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                        Text(RecordsText.historyRow(records, unit: env.profile.unit))
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card, in: .rect(cornerRadius: 24))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("detail.historyRow")
+        }
+    }
+
     @ViewBuilder
     private func content(_ ex: Exercise) -> some View {
         switch tab {
@@ -68,7 +91,7 @@ struct ExerciseDetailView: View {
             }
             ForEach(Array(ex.instructions.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 10) {
-                    Text("\(index + 1)").font(Theme.display(22)).foregroundStyle(Theme.accent)
+                    Text("\(index + 1)").font(Theme.number(22)).foregroundStyle(Theme.accent)
                     Text(step).foregroundStyle(Theme.textPrimary)
                 }
             }
