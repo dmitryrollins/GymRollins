@@ -1,0 +1,30 @@
+# Saves a CLA signature posted as a comment on a pull request, then runs the check in cla.yml again.
+#
+# A comment runs this file and the script as they are on main, never the pull request's code. The comment's text is
+# read from the event file and never put into a command.
+name: CLA signature
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write # run the check again
+  contents: write # save the signature on the cla-signatures branch
+  pull-requests: write # react to the comment
+
+jobs:
+  sign:
+    if: >-
+      github.event.issue.pull_request && (contains(github.event.comment.body, 'sign the CLA') ||
+      contains(github.event.comment.body, 'recheck'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - run: node .github/cla/cla.mjs sign
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

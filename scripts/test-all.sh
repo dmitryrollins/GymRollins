@@ -62,6 +62,9 @@ node --test "$ROOT/scripts/gen-equipment-seed.test.mjs"
 node "$ROOT/scripts/gen-equipment-seed.mjs" --check
 node "$ROOT/scripts/gen-exercise-seed.mjs" --check
 
+echo "==> CLA check for pull requests (node test, GitHub in memory)"
+node --test "$ROOT/.github/cla/cla.test.mjs"
+
 echo "==> Store comparison for the server-move check (node test)"
 node --test "$ROOT/scripts/compare-stores.test.mjs"
 
